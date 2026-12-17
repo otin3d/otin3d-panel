@@ -27,7 +27,7 @@
   --shadow-lg:0 24px 60px rgb(30 30 30 / .18);
   --f-display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+  --f-mono:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r:18px; --side:244px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -51,7 +51,7 @@ h3{font-size:1.05rem;font-weight:700}
 a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.86em}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-weight:600}
 .muted{color:var(--muted)}
 .small{font-size:.8rem}
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -102,7 +102,36 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 
 .view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .view-head p{margin:4px 0 0;color:var(--muted);max-width:60ch;font-size:.88rem}
-@media (max-width:700px){.view-head p{display:none}.view-head h2{font-size:1.35rem}}
+@media (max-width:700px){.view-head h2{font-size:1.35rem}}
+.view-head{position:relative}
+.tip{display:inline-block;vertical-align:middle;margin-left:6px}
+.tip summary{list-style:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 .72rem/1 var(--f-body);font-style:italic;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);cursor:pointer;user-select:none}
+.tip summary::-webkit-details-marker{display:none}
+.tip[open] summary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tip-body{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;max-width:460px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:400 .84rem/1.45 var(--f-body);letter-spacing:0;text-transform:none;box-shadow:var(--shadow-lg)}
+label.f,div.f{position:relative}
+.thumb{width:56px;height:56px;border-radius:12px;overflow:hidden;flex:none;display:grid;place-items:center}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb.ini{font:700 1.35rem/1 var(--f-display);color:#2b2a26}
+.pthumb.ini,.pimg.ini{display:grid;place-items:center;font-family:var(--f-display);font-weight:700;color:#2b2a26;font-size:1.1rem}
+.pimg.ini{font-size:3rem}
+.cat-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.cat-tag{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;font-weight:600;padding:2px 8px;border-radius:99px;color:#2b2a26}
+.strip{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:12px;font-size:.88rem;color:var(--muted)}
+.strip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.strip .warn{color:var(--bad);font-weight:600}
+.strip .warn2{color:var(--warn);font-weight:600}
+.chips.sticky{position:sticky;top:calc(var(--toph,58px));z-index:6;background:var(--bg);padding-block:8px;margin-block:-8px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.chips.sticky::-webkit-scrollbar{display:none}
+.chips.sticky .chip{flex:none}
+.tools{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tools select.i{width:auto;flex:0 1 auto;min-width:0;padding:7px 30px 7px 12px;border-radius:10px;font-size:.85rem}
+.ftabs{position:sticky;top:-1px;z-index:4;background:var(--surface);padding:4px 0 10px;margin-bottom:2px}
+.ftabs .seg{display:flex;width:100%}
+.ftabs .seg button{flex:1}
+.fgroup{display:contents}
+.today{font-size:.95rem;margin:8px 0 0;color:var(--ink);opacity:.85;max-width:56ch}
+@media (max-width:760px){.stepper button{width:40px;height:40px;font-size:1.1rem}.stepper span,.stepper .sl-cnt{line-height:40px;min-width:46px}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:background .15s,border-color .15s,transform .1s}
@@ -143,7 +172,7 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 @media (max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);min-width:0}
 .kpi .label{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
-.kpi .value{font-family:var(--f-display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi .value{font-family:var(--f-display);font-size:clamp(1.2rem,4.6vw,1.6rem);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:4px;overflow-wrap:anywhere}
 .kpi .sub{font-size:.78rem;color:var(--muted)}
 .delta{font-weight:700}
 .delta.up{color:var(--good)} .delta.down{color:var(--bad)}
@@ -205,6 +234,7 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 /* products */
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:.85rem;font-weight:500}
+.chip-n{margin-left:6px;font-size:.72rem;opacity:.6;font-family:var(--f-mono)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
 .card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s}
@@ -238,6 +268,34 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 .stepper button{border:0;background:var(--surface);width:32px;height:32px;cursor:pointer;font-size:1rem}
 .stepper button:hover{background:var(--surface-2)}
 .stepper span{min-width:36px;text-align:center;font-family:var(--f-mono);line-height:32px;border-inline:1px solid var(--line)}
+.stepper .sl-cnt{width:auto;min-width:44px;font-family:var(--f-mono);font-weight:700;border-inline:1px solid var(--line)}
+.stock-list{padding:6px 14px 12px}
+.sl-row{display:grid;grid-template-columns:56px 128px minmax(0,1fr) 96px 96px 104px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.sl-row:last-of-type{border-bottom:0}
+.sl-head{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 0}
+.sl-head .r{text-align:right}
+.sl-ph{width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center}
+.sl-ph img{width:100%;height:100%;object-fit:cover}
+.sl-main{display:grid;gap:2px;min-width:0}
+.sl-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-stock{display:grid;justify-items:start;gap:4px}
+.sl-c{display:grid;justify-items:end;gap:1px}
+.sl-c .lbl{display:none}
+.sl-tot b{color:var(--accent)}
+.sl-tag{font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:99px}
+.sl-tag.out{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.sl-tag.low{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.sl-row.out .sl-cnt{color:var(--bad)}
+.sl-costs{display:contents}
+@media (max-width:760px){
+  .sl-head{display:none}
+  .sl-row{grid-template-columns:56px minmax(0,1fr) auto;row-gap:8px}
+  .sl-stock{justify-items:end;grid-column:3;grid-row:1}
+  .sl-main{grid-column:2;grid-row:1}
+  .sl-costs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;grid-column:1/-1}
+  .sl-c{justify-items:start;background:var(--surface-2);border-radius:10px;padding:6px 10px}
+  .sl-c .lbl{display:block;font-size:.7rem;color:var(--muted);font-weight:600}
+}
 .card-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
 
 /* calendar */
@@ -406,6 +464,7 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 .i[readonly]{background:var(--surface-2);color:var(--muted)}
 .login{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);padding:20px}
 .login[hidden]{display:none}
+[hidden]{display:none !important}
 .login-card{width:min(380px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 22px;display:grid;gap:12px}
 .login-card .lg-head{display:flex;align-items:center;gap:12px}
 .login-card .lg-head img{width:52px;height:52px;border-radius:14px;object-fit:cover}
@@ -472,7 +531,15 @@ const PLATFORMS = [
   {id:"elden", name:"Elden satış", formats:["Satış"]},
   {id:"diger", name:"Diğer", formats:["Gönderi"]}
 ];
-const CATEGORIES = ["Anahtarlık","Çanta süsü","Figür","Ev dekoru","Masa aksesuarı","Hediyelik","Diğer"];
+const CATEGORIES = ["Anahtarlık","Çanta süsü","Figür","Obje","Ev dekoru","Masa aksesuarı","Hediyelik","Diğer"];
+// Built-in + user-added categories + any category already used on a product; "Diğer" last.
+function allCategories(){
+  const extra = Array.isArray(state.settings.categories) ? state.settings.categories : [];
+  const used = state.products.map(p=>str(p.category).trim()).filter(Boolean);
+  const seen = new Set(), out = [];
+  for (const c of [...CATEGORIES, ...extra, ...used]){ const k = keyOf(c); if (!c || c==="Diğer" || seen.has(k)) continue; seen.add(k); out.push(c); }
+  return [...out, "Diğer"];
+}
 const MATERIALS = ["PLA","PLA Silk","PETG","TPU","Reçine","Diğer"];
 const STATUSES = [{id:"fikir",name:"Fikir"},{id:"hazir",name:"Hazır"},{id:"paylasildi",name:"Paylaşıldı"}];
 const THEMES = ["Serbest","Yılbaşı","Sevgililer Günü","Anneler Günü","Okula dönüş","Yaz / tatil","Futbol / taraftar","Anime & oyun","Kişiye özel (isim/harf)"];
@@ -486,7 +553,7 @@ const NAV = [
   {id:"musteriler",name:"Müşteriler",icon:"musteri",group:"Analiz"},
   {id:"rapor",name:"Raporlar",icon:"rapor",group:"Analiz"},
   {id:"cop",name:"Geri dönüşüm",icon:"cop",group:"Analiz"}];
-const BOTTOM = ["panel","satislar","urunler","baski"];
+const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 const TRY = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const NUM = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:1});
@@ -509,7 +576,7 @@ const DEFAULT_FEES = {
 // ---------- state ----------
 const state = {
   products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[], prints:[], trash:[],
-  repTab:"satis", repPeriod:"ay", repOffset:0,
+  repTab:"satis", prodView:(()=>{ try{ return localStorage.getItem("otin3d-prodView")||"liste"; }catch(e){ return "liste"; } })(), stockSort:"ad", repPeriod:"ay", repOffset:0,
   settings:{filamentKg:650, hourCost:0, shopName:"Katman Stüdyo", targetStock:10, deadline:"2026-12-26", filamentLow:200, fees:JSON.parse(JSON.stringify(DEFAULT_FEES))},
   loaded:{}, mode:"loading", readOnly:false,
   filter:"Tümü", selecting:false, selected:new Set(), openCards:new Set(), custQ:"", repMonth:"", filTab:"stok", buyPeriod:"ay", buyOffset:0, ideaFilter:"aktif", orderFilter:"acik", weekOffset:0, generated:null, genError:"", genBusy:false,
@@ -556,7 +623,8 @@ function loadBrandLogo(){
 const productById = id => state.products.find(p=>p.id===id);
 const activeProducts = () => state.products.filter(p=>!p.archived);
 const imgSrc = p => (p && typeof p.image==="string" && (/^img\/[a-z0-9-]+\.(jpg|png|webp)$/.test(p.image) || (p.image.startsWith(PHOTO_BASE) && /^[A-Za-z0-9._\/-]+$/.test(p.image.slice(PHOTO_BASE.length))))) ? p.image : "";
-function prodImg(p, cls){ const src=imgSrc(p); if(!src) return null; const im=h("img",{class:cls,src,alt:cls==="pimg"?p.name:"",loading:"lazy",decoding:"async"}); im.addEventListener("error",()=>im.remove()); return im; }
+function prodImg(p, cls){ const src=imgSrc(p);
+  if(!src){ if (!p || !p.name) return null; return h("span",{class:cls+" ini",style:"background:"+catColor(p.category),"aria-hidden":"true"}, str(p.name).trim().charAt(0).toLocaleUpperCase("tr")); } const im=h("img",{class:cls,src,alt:cls==="pimg"?p.name:"",loading:"lazy",decoding:"async"}); im.addEventListener("error",()=>im.remove()); return im; }
 function soldStats(p){
   let elden=0, online=0;
   for (const s of state.sales) if (s.productId===p.id && isLive(s)){ if (s.platform==="elden") elden+=num(s.qty); else online+=num(s.qty); }
@@ -890,6 +958,7 @@ window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
 // ---------- render ----------
 function render(){
   const v = currentView();
+  const tp = document.querySelector(".top"); if (tp) document.documentElement.style.setProperty("--toph", tp.offsetHeight+"px");
   for (const a of document.querySelectorAll("[data-v]")){ if (a.dataset.v===v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); }
   const more = document.getElementById("moreBtn"); if (more){ if (!BOTTOM.includes(v)) more.setAttribute("aria-current","page"); else more.removeAttribute("aria-current"); }
   const nv = NAV.find(n=>n.id===v); document.getElementById("topTitle").textContent = nv ? nv.name : "";
@@ -918,8 +987,26 @@ async function advanceOrder(s){
   const {id,...rest} = s;
   if (await save("sales", id, {...rest, status:nx.id, statusAt:Date.now()})) toast(nx.name);
 }
+// Small ⓘ that reveals a help text on tap (keeps screens calm).
+function tip(text){
+  if (!text) return null;
+  const d = h("details",{class:"tip"}, h("summary",{"aria-label":"Bilgi",title:"Bilgi"},"i"), h("div",{class:"tip-body"},text));
+  d.addEventListener("click",e=>e.stopPropagation());
+  return d;
+}
 function head(title, desc, ...actions){
-  return h("div",{class:"view-head"}, h("div",null,h("h2",null,title), desc && h("p",null,desc)), h("div",{class:"row"},actions));
+  return h("div",{class:"view-head"}, h("div",{class:"vh-t"},h("h2",null,title, tip(desc))), h("div",{class:"row"},actions));
+}
+// Pastel color per category (fixed for built-ins, hashed for custom ones).
+const CAT_COLORS = {"Anahtarlık":"#8fcfb8","Çanta süsü":"#f4b9c8","Figür":"#c4b5f0","Obje":"#f6c59b","Ev dekoru":"#a9cdea","Masa aksesuarı":"#e8d27f","Hediyelik":"#f2a7a0","Diğer":"#c9c4bb"};
+const CAT_EXTRA = ["#9ad6d0","#d6b4e8","#b8d98a","#f0b6d9","#a7c4f2","#f3cf8e","#c7d0a4","#e7b49c"];
+function catColor(c){ c = str(c); if (CAT_COLORS[c]) return CAT_COLORS[c]; let x=0; for (const ch of c) x=(x*31+ch.charCodeAt(0))>>>0; return CAT_EXTRA[x % CAT_EXTRA.length]; }
+// Product picture, or a pastel tile with the first letter when there is no photo.
+function thumb(p, cls){
+  const src = imgSrc(p);
+  if (src) return h("div",{class:"thumb "+(cls||"")}, h("img",{src,alt:"",loading:"lazy"}));
+  const letter = str(p && p.name).trim().charAt(0).toLocaleUpperCase("tr") || "?";
+  return h("div",{class:"thumb ini "+(cls||""),style:"background:"+catColor(p && p.category)},letter);
 }
 function emptyBox(title, text, action){
   return h("div",{class:"empty"}, h("b",null,title), text, action && h("div",{style:"margin-top:12px"},action));
@@ -956,6 +1043,19 @@ function todayTasks(){
   return tasks;
 }
 function taskRow(x){ return h("div",{class:"task "+(x.tone||"")}, h("div",{class:"tic"},icon(x.ic)), h("div",{style:"min-width:0"},h("div",{class:"tt"},x.t), x.s && h("div",{class:"ts"},x.s)), x.act||h("span")); }
+function todaySummary(openOrders, readyShip, lowStock){
+  const t = today(), parts = [];
+  const todays = state.sales.filter(s=>isLive(s) && s.date===t);
+  parts.push(todays.length ? "Bugün "+todays.length+" sipariş geldi" : "Bugün henüz sipariş yok");
+  const waiting = openOrders.filter(s=>["alindi","basiliyor"].includes(orderStatus(s))).length;
+  if (waiting) parts.push(waiting+" sipariş hazırlanmayı bekliyor");
+  if (readyShip) parts.push(readyShip+" paket kargoya hazır");
+  const out = lowStock.filter(p=>num(p.stock)<=0).length;
+  if (out) parts.push(out+" ürünün stoğu bitti"); else if (lowStock.length) parts.push(lowStock.length+" ürünün stoğu azaldı");
+  const lf = lowFilaments(); if (lf.length) parts.push(lf.slice(0,2).map(x=>x.name).join(", ")+" azaldı");
+  if (parts.length===1 && todays.length===0) parts.push("her şey yolunda");
+  return parts.join(", ")+".";
+}
 function viewPanel(){
   const t = today(), now = new Date();
   const monthKey = t.slice(0,7), prevKey = prevMonthKey(monthKey);
@@ -982,6 +1082,7 @@ function viewPanel(){
       h("div",{style:"position:relative;z-index:1"},
         h("p",{class:"eyebrow"},dateLine.charAt(0).toUpperCase()+dateLine.slice(1)),
         h("h2",null,greet()+" 👋"),
+        h("p",{class:"today"},todaySummary(openOrders, readyShip, lowStock)),
         daysLeft!=null && daysLeft>=0 && h("div",{class:"countdown"},h("b",null,daysLeft===0?"Bugün":daysLeft+" gün"),"son sipariş tarihine ("+fmtDate(dl)+")")),
       h("div",{class:"row"},
         h("button",{class:"btn",type:"button",onclick:()=>saleForm({platform:"elden"})},"Elden satış"),
@@ -994,7 +1095,7 @@ function viewPanel(){
     h("section",{class:"panel",style:"margin-bottom:16px"},
       h("div",{class:"sec-head"},h("h3",null,"Bugün yapılacaklar"), tasks.length ? h("span",{class:"pill"},tasks.length+" iş") : null),
       tasks.length ? h("div",{class:"tasks"}, tasks.map(taskRow)) :
-        h("div",{class:"all-done"},h("div",{class:"tic"},icon("check")),h("div",null,h("b",{style:"color:var(--ink)"},"Bugün için bekleyen iş yok."),h("div",{class:"small"},"Kargo, baskı ve paylaşım işleri çıktıkça burada sıralanır.")))),
+        h("div",{class:"all-done"},h("div",{class:"tic"},icon("check")),h("div",null,h("b",{style:"color:var(--ink)"},"Bugün için bekleyen iş yok."),h("div",{class:"small"},"Kargo ve baskı işleri çıktıkça burada sıralanır.")))),
     h("div",{class:"grid-2"},
       h("div",{class:"stack"},
         h("section",{class:"panel"}, h("div",{class:"sec-head"},h("h3",null,"Bekleyen siparişler"),h("a",{href:"#satislar"},"Tümü →")),
@@ -1134,7 +1235,8 @@ function aiError(e){
 // ----- Products -----
 function viewProducts(){
   const arch = state.products.filter(p=>p.archived), act = activeProducts();
-  const cats = ["Tümü", ...CATEGORIES.filter(c=>act.some(p=>p.category===c)), ...(arch.length?["Arşiv"]:[])];
+  const cats = ["Tümü", ...allCategories().filter(c=>act.some(p=>p.category===c)), ...(arch.length?["Arşiv"]:[])];
+  const catCount = c => c==="Tümü" ? act.length : c==="Arşiv" ? arch.length : act.filter(p=>p.category===c).length;
   if (!cats.includes(state.filter)) state.filter = "Tümü";
   const inArch = state.filter==="Arşiv";
   if (inArch && state.selecting){ state.selecting=false; state.selected.clear(); }
@@ -1143,19 +1245,73 @@ function viewProducts(){
   const n = state.selected.size;
   const stopSel = () => { state.selecting=false; state.selected.clear(); render(); };
   return h("div",null,
-    head("Ürünler","Her ürünün filament gramajı ve baskı süresinden maliyetini, satış fiyatından kâr marjını hesaplar. Artık üretmediğiniz ürünleri “Seç” ile seçip kaldırabilirsiniz.",
+    head("Ürünler","Stok listesi, maliyet ve fiyatlar. Ortadaki stok sayısına dokunup sayım yapabilir, + ile yeni bastığınızı ekleyebilirsiniz. Artık üretmediğiniz ürünleri “Seç” ile seçip kaldırabilirsiniz.",
       !state.readOnly && act.length && !inArch ? h("button",{class:"btn",type:"button",onclick:()=> state.selecting ? stopSel() : (state.selecting=true, render())}, state.selecting?"Seçimi bitir":"Seç") : null,
       h("button",{class:"btn primary",type:"button",onclick:()=>productForm()},"Ürün ekle")),
-    state.products.length ? h("div",{class:"chips",role:"group","aria-label":"Kategori"}, cats.map(c=>h("button",{class:"chip",type:"button","aria-pressed":String(state.filter===c),onclick:()=>{state.filter=c;render();}},c==="Arşiv"?"Kaldırılanlar ("+arch.length+")":c))) : null,
+    state.products.length ? h("div",{class:"chips sticky",role:"group","aria-label":"Kategori"}, cats.map(c=>h("button",{class:"chip",type:"button","aria-pressed":String(state.filter===c),onclick:()=>{state.filter=c;render();}},
+      !["Tümü","Arşiv"].includes(c) && h("span",{class:"cat-dot",style:"background:"+catColor(c)}), c==="Arşiv"?"Kaldırılanlar":c, h("span",{class:"chip-n"},String(catCount(c)))))) : null,
     inArch && h("p",{class:"muted",style:"margin:-4px 0 12px;font-size:.88rem"},"Kaldırılan ürünler satışta, baskı planında ve panelde görünmez; eski satış kayıtları ve kâr hesapları korunur. İsterseniz geri alabilirsiniz."),
+    !inArch && act.length ? stockSummary(act) : null,
+    !inArch && act.length && !state.selecting ? h("div",{class:"tools"},
+      h("div",{class:"seg",role:"group","aria-label":"Görünüm"}, [["liste","Liste"],["kart","Kartlar"]].map(([id,t])=>h("button",{type:"button","aria-pressed":String(state.prodView===id),onclick:()=>{ state.prodView=id; try{localStorage.setItem("otin3d-prodView",id);}catch(e){} render(); }},t))),
+      state.prodView==="liste" ? (()=>{ const sl = sel("stSort",[{id:"ad",name:"↕ A-Z"},{id:"az",name:"↕ Az stok önce"},{id:"cok",name:"↕ Çok stok önce"}], state.stockSort||"ad"); sl.setAttribute("aria-label","Sıralama"); sl.addEventListener("change",()=>{ state.stockSort=sl.value; render(); }); return sl; })() : null) : null,
     !state.products.length ? emptyBox("Henüz ürün yok","Anahtarlık, çanta süsü gibi ürünlerinizi ekleyin; maliyet ve kâr otomatik hesaplanır.", h("button",{class:"btn primary",type:"button",onclick:()=>productForm()},"İlk ürünü ekle")) :
     !list.length ? emptyBox("Burada ürün yok", inArch ? "Kaldırılan ürün yok." : "Bu kategoride ürün yok.") :
-    h("div",{class:"cards"}, list.map(productCard)),
+    !inArch && state.prodView==="liste" && !state.selecting ? stockList(list) : h("div",{class:"cards"}, list.map(productCard)),
     state.selecting && h("div",{class:"selbar"},
       h("b",null, n ? n+" ürün seçildi" : "Kaldırmak istediğiniz ürünleri seçin"),
       h("span",{style:"margin-left:auto"}),
       h("button",{class:"btn",type:"button",onclick:stopSel},"Vazgeç"),
       h("button",{class:"btn primary",type:"button",disabled:!n,style:n?"background:var(--bad);border-color:var(--bad)":"",onclick:()=>archiveProducts([...state.selected])},"Kaldır")));
+}
+// ----- stock list -----
+function stockSummary(act){
+  const units = act.reduce((a,p)=>a+Math.max(0,num(p.stock)),0);
+  const costV = act.reduce((a,p)=>a+Math.max(0,num(p.stock))*costOf(p),0);
+  const saleV = act.reduce((a,p)=>a+Math.max(0,num(p.stock))*num(p.price),0);
+  const out = act.filter(p=>num(p.stock)<=0).length, low = act.filter(p=>num(p.stock)>0 && num(p.stock)<=3).length;
+  return h("div",{class:"strip"},
+    h("span",null,h("b",null,NUM.format(units)+" adet")," stokta · "+act.length+" çeşit"),
+    h("span",null,"maliyet ",h("b",null,TRY.format(costV))),
+    h("span",null,"satış değeri ",h("b",null,TRY.format(saleV))),
+    out ? h("a",{class:"warn",href:"#baski"},out+" tükendi") : null,
+    low ? h("a",{class:"warn2",href:"#baski"},low+" azaldı") : null);
+}
+function stockCount(p){
+  const v = inp("scVal", num(p.stock), {type:"number",min:"0",step:"1",inputmode:"numeric"});
+  openSheet("Stok sayımı", h("div",{style:"display:grid;gap:10px"},
+      h("p",{style:"margin:0"},h("b",null,p.name)),
+      field("Elimdeki adet",v),
+      h("p",{class:"muted small",style:"margin:0"},"Saydığınız gerçek adedi yazın. Bu bir düzeltmedir: üretim kaydı oluşmaz, filament düşmez. Yeni bastıklarınız için + düğmesini kullanın.")),
+    h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
+      h("button",{class:"btn primary",type:"button",onclick:async()=>{ const n=Math.max(0,Math.round(num(v.value))); const {id,...rest}=p;
+        if (await save("products", id, {...rest, stock:n})){ closeSheet(); toast(p.name+": stok "+n+" adet"); } }},"Kaydet")));
+  setTimeout(()=>{ v.focus(); v.select(); }, 50);
+}
+function stockList(list){
+  const sort = state.stockSort || "ad";
+  const rows = list.slice().sort((a,b)=> sort==="az" ? num(a.stock)-num(b.stock) : sort==="cok" ? num(b.stock)-num(a.stock) : str(a.name).localeCompare(str(b.name),"tr"));
+  const TL2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:2});
+  return h("div",{class:"panel stock-list"},
+    h("div",{class:"sl-row sl-head"}, h("span"), h("span",null,"Stok"), h("span",null,"Ürün"), h("span",{class:"r"},"Filament"), h("span",{class:"r"},"Elektrik"), h("span",{class:"r"},"Maliyet")),
+    rows.map(p=>{ const st=num(p.stock), src=imgSrc(p);
+      const fil = num(p.grams)/1000*kgPriceOf(p), el = kwhOf(p.hours)*kwhPrice(), tot = costOf(p);
+      const cls = st<=0 ? "out" : st<=3 ? "low" : "";
+      return h("div",{class:"sl-row "+cls},
+        thumb(p,"sl-ph"),
+        h("div",{class:"sl-stock"},
+          state.readOnly ? h("b",{class:"mono sl-num"},String(st)) :
+          h("div",{class:"stepper"},
+            h("button",{type:"button","aria-label":p.name+" stoğu azalt",onclick:()=>bumpStock(p,-1)},"−"),
+            h("button",{type:"button",class:"sl-cnt","aria-label":p.name+" stok sayımı",title:"Dokunun: elinizdeki adedi yazın",onclick:()=>stockCount(p)},String(st)),
+            h("button",{type:"button","aria-label":p.name+" stoğu artır",onclick:()=>bumpStock(p,1)},"+")),
+          st<=0 ? h("span",{class:"sl-tag out"},"Tükendi") : st<=3 ? h("span",{class:"sl-tag low"},"Azaldı") : h("span",{class:"muted small"},"adet elimde")),
+        h("div",{class:"sl-main"}, h("b",null,p.name), h("span",null,h("span",{class:"cat-tag",style:"background:"+catColor(p.category)},p.category||"Diğer"))),
+        h("div",{class:"sl-costs"},
+        h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},NUM.format(num(p.grams))+" g")),
+        h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},num(p.hours)>0?fmtHours(num(p.hours)):"—")),
+        h("div",{class:"sl-c sl-tot"}, h("span",{class:"lbl"},"Maliyet"), h("b",{class:"mono"},TL2.format(tot)), h("span",{class:"muted small"},num(p.extraCost)>0?"+ ek malz. "+TL2.format(num(p.extraCost)):"1 adet")))); }),
+    h("p",{class:"muted small",style:"margin:10px 2px 0"},"Maliyetler 1 adet içindir."));
 }
 function archiveProducts(ids){
   const ps = ids.map(productById).filter(Boolean); if (!ps.length) return;
@@ -1224,7 +1380,7 @@ function productCard(p){
     h("div",{class:"card-actions"},
       h("button",{class:"btn small primary",type:"button",onclick:()=>saleForm({productId:p.id})},"Sipariş"),
       h("button",{class:"btn small",type:"button",onclick:()=>saleForm({productId:p.id, platform:"elden"})},"Elden sat"),
-      h("button",{class:"btn small",type:"button",onclick:()=>listingSheet(p)},"İlan kiti"),
+      (sampleState!=="off" || p.listing) && h("button",{class:"btn small",type:"button",onclick:()=>listingSheet(p)},"İlan kiti"),
       h("button",{class:"btn small",type:"button",onclick:()=>productForm(p)},"Düzenle"),
       h("button",{class:"btn small ghost",type:"button","aria-expanded":String(open),onclick:flip},open?"Gizle":"Detay")));
 }
@@ -1472,9 +1628,10 @@ function viewIdeas(){
   const ai = sampleState!=="off";
   const filters = [{id:"aktif",name:"Devam eden"},{id:"tumu",name:"Tümü"},...IDEA_STAGES];
   return h("div",null,
-    head("Fikir atölyesi","Claude yeni ürün fikirleri önerir; her fikir için boyut, gram, baskı süresi, maliyet, fiyat ve Gemini görsel prompt'u çıkarır. Beğendiğinizi panoya ekleyin ve satışa çıkana kadar adım adım takip edin.",
+    head("Fikir atölyesi", ai ? "Claude yeni ürün fikirleri önerir; her fikir için boyut, gram, baskı süresi, maliyet, fiyat ve Gemini görsel prompt'u çıkarır. Beğendiğinizi panoya ekleyin ve satışa çıkana kadar adım adım takip edin."
+      : "Aklınıza gelen ürün fikirlerini buraya yazın; gram, süre ve fiyatıyla maliyetini görün, satışa çıkana kadar adım adım takip edin.",
       !state.readOnly && h("button",{class:"btn",type:"button",onclick:()=>ideaSheet(null)},"Kendi fikrimi ekle")),
-    h("section",{class:"panel",style:"margin-bottom:16px"},
+    ai && h("section",{class:"panel",style:"margin-bottom:16px"},
       h("h3",null,"Yeni fikir üret"),
       ai ? h("form",{class:"idea-form",onsubmit:e=>{e.preventDefault(); genIdeas(themeSel.value,audience.value,extra.value);}},
         h("label",{class:"f",for:"ideaTheme"},"Tema / özel gün",themeSel),
@@ -1490,7 +1647,7 @@ function viewIdeas(){
       h("div",{class:"cards"}, state.generated.map((it,i)=>ideaCard(it,{gen:i})))) : null,
     h("div",{class:"sec-head"},h("h3",null,"Fikir panosu"), h("span",{class:"muted small"},saved.length+" fikir")),
     saved.length ? h("div",{class:"chips",role:"group","aria-label":"Aşama"}, filters.map(f=>h("button",{class:"chip",type:"button","aria-pressed":String(fl===f.id),onclick:()=>{ state.ideaFilter=f.id; render(); }},f.name+" ("+count(f.id)+")"))) : null,
-    !saved.length ? emptyBox("Panoda fikir yok","Önerilerden beğendiklerinizi “Panoya ekle” ile ekleyin ya da kendi fikrinizi yazın.") :
+    !saved.length ? emptyBox("Panoda fikir yok", ai ? "Önerilerden beğendiklerinizi “Panoya ekle” ile ekleyin ya da kendi fikrinizi yazın." : "“Kendi fikrimi ekle” ile ilk fikrinizi yazın.") :
     !shown.length ? emptyBox("Bu aşamada fikir yok","Başka bir aşama seçin.") :
     h("div",{class:"cards"}, shown.map(it=>ideaCard(it,{}))));
 }
@@ -1527,7 +1684,7 @@ async function advanceIdea(it){
 }
 async function toProduct(it){
   if (it.id && !state.readOnly){ const {id,...rest} = it; await save("ideas", id, {...rest, stage:"satista", stageAt:Date.now()}); }
-  productForm(null, {name:str(it.name), category:CATEGORIES.includes(it.category)?it.category:"Diğer", material:"PLA",
+  productForm(null, {name:str(it.name), category:allCategories().includes(it.category)?it.category:"Diğer", material:"PLA",
     grams:num(it.grams)||"", hours:num(it.hours)||"", extraCost:num(it.extraCost)||"", perPlate:num(it.perPlate)||"", price:num(it.priceTRY)||"",
     note:[str(it.description), num(it.sizeCm)>0?"Boy: ~"+NUM.format(num(it.sizeCm))+" cm.":"", it.modelUrl?"Model: "+str(it.modelUrl):""].filter(Boolean).join(" ")});
   toast("Ürün formunu doldurdum; fotoğraf ekleyip kaydedin");
@@ -1537,7 +1694,7 @@ function ideaSheet(it0, genIndex){
   const d = {stage:"fikir", category:"Anahtarlık", ...(it0||{})};
   const f = {
     name: inp("idName", d.name, {required:true, placeholder:"ör. Eklemli kedi anahtarlık"}),
-    category: sel("idCat", CATEGORIES, CATEGORIES.includes(d.category)?d.category:"Diğer"),
+    category: sel("idCat", allCategories(), allCategories().includes(d.category)?d.category:"Diğer"),
     stage: sel("idStage", IDEA_STAGES, ideaStage(d)),
     desc: h("textarea",{class:"i",id:"idDesc",rows:"3",placeholder:"Kısa açıklama"}),
     size: inp("idSize", d.sizeCm||"", {type:"number",min:"0",step:"any",inputmode:"decimal"}),
@@ -2584,7 +2741,7 @@ function productForm(p, preset){
   const d = {...(preset||{}), ...(p||{})};
   const f = {
     name: inp("pName", d.name, {required:true, placeholder:"ör. Kedi kulaklı anahtarlık"}),
-    category: sel("pCat", CATEGORIES, d.category||"Anahtarlık"),
+    category: sel("pCat", [...allCategories(), {id:"__new", name:"+ Yeni kategori ekle…"}], d.category||(state.filter&&!["Tümü","Arşiv"].includes(state.filter)?state.filter:"Anahtarlık")),
     material: sel("pMat", MATERIALS, d.material||"PLA"),
     color: inp("pColor", d.color, {placeholder:"ör. Pastel pembe"}),
     kg: inp("pKg", num(d.filamentKg)>0 ? d.filamentKg : "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa varsayılan: "+Math.round(defaultKgPrice())+" ₺"}),
@@ -2601,6 +2758,20 @@ function productForm(p, preset){
     note: h("textarea",{class:"i",id:"pNote",placeholder:"Ölçü, kişiselleştirme seçenekleri, baskı ayarı…"})
   };
   f.note.value = str(d.note);
+  // "+ Yeni kategori ekle…" → inline name box; saved into settings.categories
+  const newCat = h("input",{class:"i",id:"pNewCat",placeholder:"ör. Magnet, Kolye, Saksı","aria-label":"Yeni kategori adı"});
+  const newCatBox = h("div",{class:"row",style:"gap:8px;margin-top:6px",hidden:true}, newCat,
+    h("button",{class:"btn small primary",type:"button",onclick:()=>addCat()},"Ekle"),
+    h("button",{class:"btn small ghost",type:"button",onclick:()=>{ newCatBox.hidden=true; f.category.value=lastCat; }},"Vazgeç"));
+  let lastCat = f.category.value;
+  const addCat = async () => { const name = newCat.value.trim().replace(/\s+/g," "); if (!name){ newCat.focus(); return null; }
+    const ex = allCategories().find(c=>keyOf(c)===keyOf(name));
+    const val = ex || name.charAt(0).toLocaleUpperCase("tr")+name.slice(1);
+    if (!ex){ const list = Array.isArray(state.settings.categories) ? state.settings.categories.slice() : []; list.push(val); await saveSettings({categories:list}, true);
+      const o = h("option",{value:val},val); f.category.insertBefore(o, [...f.category.options].find(x=>x.value==="Diğer")); toast("“"+val+"” kategorisi eklendi"); }
+    f.category.value = val; lastCat = val; newCat.value = ""; newCatBox.hidden = true; return val; };
+  newCat.addEventListener("keydown",e=>{ if (e.key==="Enter"){ e.preventDefault(); addCat(); } });
+  f.category.addEventListener("change",()=>{ if (f.category.value==="__new"){ newCatBox.hidden=false; newCat.focus(); } else { lastCat=f.category.value; newCatBox.hidden=true; } });
   // Entry mode: values for 1 piece, or for the whole plate (divided by "Tablaya sığan adet" on save).
   const r2 = v => Math.round(v*100)/100;
   const per0 = Math.max(0, Math.round(num(d.perPlate)));
@@ -2664,8 +2835,7 @@ function productForm(p, preset){
   const modeBox = h("div",{class:"f full"}, h("span",null,"Gram ve süreyi nasıl gireceksiniz?"), h("div",{class:"seg"},segBtns));
   f.perPlate.addEventListener("input",()=>{ if (mode==="plate" && !(perNow()>0)) { mode="unit"; } drawMode(); });
   f.hours.addEventListener("input",updHOut);
-  const cgBox = h("div",{class:"full tgt-box"}, h("div",{class:"row",style:"justify-content:space-between"}, cgTitle, addBtn),
-    h("p",{class:"muted small",style:"margin:0"},"En fazla 4 renk. Dilimleyicide her rengin kaç gram harcadığını görürsünüz. Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir."),
+  const cgBox = h("div",{class:"full tgt-box",style:"position:relative"}, h("div",{class:"row",style:"justify-content:space-between"}, h("span",null,cgTitle,tip("En fazla 4 renk. Dilimleyicide her rengin kaç gram harcadığını görürsünüz. Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir.")), addBtn),
     cgWrap, cgSum, dl);
   // 1-unit values used by cost calculators and saving
   const unitVals = () => { const k = mode==="plate" && perNow()>0 ? perNow() : 1;
@@ -2747,12 +2917,11 @@ function productForm(p, preset){
       line("1 adet basma bedeli", per>0 ? "tabla ÷ "+per : "", TL2(fil+el+wear)),
       line("+ Ek malzeme", "halka, paket…", TL2(ex)),
       h("div",{class:"pc-line pc-tot"}, h("span",null,"1 adet toplam maliyet"), h("span"), h("b",{class:"mono"},TL2(fil+el+wear+ex))),
-      h("span",{class:"muted small"},"Yazıcı gücü ve elektrik fiyatı Ayarlar → Üretim ve elektrik bölümünden değişir."))); };
+      h("span",{class:"muted small"},"Elektrik: "+NUM.format(printerWatt())+" W · "+TL2(kwhPrice())+"/kWh (Ayarlar'dan değişir)"))); };
   const upd = () => redrawRes();
   for (const k of ["grams","hours","price","extra","kg","perPlate","priceShopier","priceEtsy","priceDolap"]) f[k].addEventListener("input",upd);
   f.price.addEventListener("input",()=>{ for (const id of chans) chanFld[id].placeholder = "boşsa Türkiye fiyatı"+(num(f.price.value)>0?" ("+TRY.format(num(f.price.value))+")":""); });
-  const chanBox = h("div",{class:"full tgt-box"}, h("b",null,"Satış yerleri ve fiyatlar"),
-    h("p",{class:"muted small",style:"margin:0"},"Hangi yerde satıyorsanız ekleyin. Her fiyatın altında kesinti ve maliyet düşülünce elinize ne kalacağı görünür."),
+  const chanBox = h("div",{class:"full tgt-box",style:"position:relative"}, h("span",null,h("b",null,"Satış yerleri ve fiyatlar"),tip("Hangi yerde satıyorsanız ekleyin. Her fiyatın altında kesinti ve maliyet düşülünce elinize ne kalacağı görünür.")),
     chanWrap, addWrap);
   // Optional: find prices from a target profit
   const tgt = inp("pTarget","",{type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 50"});
@@ -2768,9 +2937,18 @@ function productForm(p, preset){
   const tgtBox = h("details",{class:"full tgt-box"}, h("summary",{style:"cursor:pointer;font-weight:700"},"Hedef kârdan fiyat bul"), field("Bir adetten elime kalsın (₺)",tgt), tgtOut);
   tgtBox.addEventListener("toggle",updTgt);
   drawChans(); drawMode();
+  // Form split into three tabs: Temel / Üretim / Fiyat
+  let ftab = "temel";
+  const groups = {};
+  const G = (id, ...kids) => (groups[id] = h("div",{class:"fgroup","data-g":id}, kids));
+  const tabBtns = [["temel","Temel"],["uretim","Üretim"],["fiyat","Fiyat"]].map(([id,t])=>h("button",{type:"button","data-t":id,onclick:()=>showTab(id)},t));
+  const ftabs = h("div",{class:"ftabs full"}, h("div",{class:"seg",role:"tablist"},tabBtns));
+  function showTab(id){ ftab = id; for (const [k,g] of Object.entries(groups)) g.hidden = k!==id; tabBtns.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===id)));
+    if (id==="fiyat") redrawRes(); const sc = form.closest(".sheet-body") || form.parentElement; if (sc && sc.scrollTo) sc.scrollTo({top:0}); }
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
-      if (!f.name.value.trim()){ f.name.focus(); return; }
+      if (!f.name.value.trim()){ showTab("temel"); f.name.focus(); return; }
       if (busy){ toast("Fotoğraf yükleniyor, birkaç saniye bekleyin"); return; }
+      if (f.category.value==="__new" && !(await addCat())){ toast("Yeni kategorinin adını yazın"); return; }
       const {id:_pid, ...prev} = p||{};
       const body = {...prev, name:f.name.value.trim(),category:f.category.value,material:f.material.value,color:f.color.value.trim(),
         grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:chans.includes("etsy")?num(f.priceEtsy.value):0,priceDolap:chans.includes("dolap")?num(f.priceDolap.value):0,priceShopier:chans.includes("shopier")?num(f.priceShopier.value):0,channels:chans.slice(),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
@@ -2783,10 +2961,12 @@ function productForm(p, preset){
       if (!body.color && cg.length) body.color = cg.map(x=>x.color).join(", ");
       if (imgSrc({image:photo})) body.image = photo; else delete body.image;
       if (await save("products", p&&p.id, body)){ closeSheet(); toast(p?"Ürün güncellendi":"Ürün eklendi"); } }},
-    photoBox, field("Ürün adı",f.name,true), field("Kategori",f.category), field("Malzeme",f.material),
+    ftabs,
+    G("temel", photoBox, field("Ürün adı",f.name,true), h("div",{class:"f"}, h("label",{for:"pCat"},"Kategori"), f.category, newCatBox), field("Malzeme",f.material),
     field("Renk",f.color), field("Stok (adet)",f.stock),
-    field("Bugüne kadar üretilen (adet)",f.produced), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Baskı planında “1 tabla basıldı” ve stoktaki + düğmesi bu sayıyı kendiliğinden artırır."),
-    field("Tablaya sığan adet",f.perPlate), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Dilimleyicide bir tablaya kaç adet dizdiğiniz."),
+    field(h("span",null,"Bugüne kadar üretilen (adet)",tip("Baskı planında “1 tabla basıldı” ve stoktaki + düğmesi bu sayıyı kendiliğinden artırır.")),f.produced),
+    field("Not",f.note,true)),
+    G("uretim", field(h("span",null,"Tablaya sığan adet",tip("Dilimleyicide bir tablaya kaç adet dizdiğiniz.")),f.perPlate),
     modeBox, modeNote, cgBox,
     field(gLbl,f.grams), h("label",{class:"f",for:"pHours"},hLbl,f.hours,hOut),
     field("Filament fiyatı (₺ / kg) · bu ürün için",f.kg),
@@ -2799,8 +2979,10 @@ function productForm(p, preset){
         priced.length>1 && h("button",{class:"chip",type:"button",onclick:()=>setKg(avgSpoolKg())},"Ortalama · "+Math.round(avgSpoolKg())+" ₺"),
         h("button",{class:"chip",type:"button",onclick:()=>{ f.kg.value=""; f.kg.dispatchEvent(new Event("input")); }},"Varsayılan")));
       return wrap; })(),
-    field("Ek malzeme (₺/adet)",f.extra), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Anahtarlık halkası, zincir, paketleme gibi baskı dışı masraflar."), h("div",{class:"full"},calc), chanBox, tgtBox, field("Not",f.note,true),
+    field(h("span",null,"Ek malzeme (₺/adet)",tip("Anahtarlık halkası, zincir, paketleme gibi baskı dışı masraflar.")),f.extra), h("div",{class:"full"},calc)),
+    G("fiyat", chanBox, tgtBox),
     h("button",{type:"submit",hidden:true}));
+  showTab(ftab);
   openSheet(p?"Ürünü düzenle":"Yeni ürün", form,
     h("div",{class:"sheet-foot"},
       p && !p.archived && h("button",{class:"btn ghost danger left",type:"button",onclick:()=>{ closeSheet(); archiveProducts([p.id]); }},"Kaldır"),

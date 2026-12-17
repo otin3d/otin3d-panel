@@ -287,6 +287,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .kit-t.tags{font-family:var(--f-mono);font-size:.82rem}
 .tgt-box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:var(--surface-2)}
 .tgt-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:.9rem}
+.chan-row{display:grid;gap:6px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.chan-top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
+.chan-res{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.84rem;color:var(--muted)}
+.chan-res b{color:var(--ink)}
+.chan-res .keep b{color:inherit}
+details.tgt-box > summary{list-style:revert}
 
 /* report */
 .mchart{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:10px;align-items:end;height:190px;padding-top:8px}
@@ -344,6 +350,18 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 @media (min-width:700px){.m-orders{display:none}}
 @media (max-width:699px){.d-orders{display:none}}
 .calc{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:.86rem;display:flex;gap:16px;flex-wrap:wrap}
+.pc{display:grid;gap:6px;width:100%}
+.pc-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline}
+.pc-line .muted{min-width:0;overflow-wrap:anywhere}
+.pc-tot{border-top:1px dashed var(--line);padding-top:6px;font-weight:700}
+.pc-tot b{color:var(--accent)}
+.pc-sep{height:4px}
+.cost-sum{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.cost-sum > div{display:grid;gap:2px;padding:10px 14px;border-radius:12px;background:var(--surface-2);min-width:120px}
+.cost-sum > div b{font-size:1.25rem}
+.cost-sum .tot{background:var(--accent-soft)}
+.cost-sum .op{font-size:1.2rem;color:var(--muted);font-weight:700}
+@media (max-width:640px){.cost-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cost-sum .op{display:none}.cost-sum .tot{grid-column:1/-1}.cost-sum > div{min-width:0}}
 
 .overlay{position:fixed;inset:0;background:color-mix(in srgb,#000 45%,transparent);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:max(24px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px));overflow-y:auto}
 .sheet{background:var(--surface);border-radius:20px;width:100%;max-width:640px;padding:20px;display:grid;gap:16px;border:1px solid var(--line);box-shadow:var(--shadow-lg);animation:pop .18s ease-out}
@@ -492,7 +510,7 @@ const DEFAULT_FEES = {
 const state = {
   products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[], prints:[], trash:[],
   repTab:"satis", repPeriod:"ay", repOffset:0,
-  settings:{filamentKg:650, hourCost:5, shopName:"Katman Stüdyo", targetStock:10, deadline:"2026-12-26", filamentLow:200, fees:JSON.parse(JSON.stringify(DEFAULT_FEES))},
+  settings:{filamentKg:650, hourCost:0, shopName:"Katman Stüdyo", targetStock:10, deadline:"2026-12-26", filamentLow:200, fees:JSON.parse(JSON.stringify(DEFAULT_FEES))},
   loaded:{}, mode:"loading", readOnly:false,
   filter:"Tümü", selecting:false, selected:new Set(), openCards:new Set(), custQ:"", repMonth:"", filTab:"stok", buyPeriod:"ay", buyOffset:0, ideaFilter:"aktif", orderFilter:"acik", weekOffset:0, generated:null, genError:"", genBusy:false,
   plan:null, planBusy:false, planError:""
@@ -560,7 +578,7 @@ function defaultKgPrice(){
 function kgPriceOf(p){ return p && num(p.filamentKg)>0 ? num(p.filamentKg) : defaultKgPrice(); }
 function costOf(p){
   const s = state.settings;
-  return num(p.grams)/1000*kgPriceOf(p) + num(p.hours)*num(s.hourCost) + num(p.extraCost);
+  return num(p.grams)/1000*kgPriceOf(p) + kwhOf(p.hours)*kwhPrice() + num(p.hours)*num(s.hourCost) + num(p.extraCost);
 }
 function marginOf(p){ const price=num(p.price); return price>0 ? (price-costOf(p))/price*100 : 0; }
 function feeRule(ch){ const f=(state.settings.fees||{})[ch]; return DEFAULT_FEES[ch] ? {...DEFAULT_FEES[ch], ...(f||{})} : null; }
@@ -572,7 +590,9 @@ function feeFor(ch, gross){
   if (r.vat) fee *= 1.2;
   return Math.min(fee, gross);
 }
-function channelPrice(p, ch){ const v = ch==="etsy" ? num(p.priceEtsy) : ch==="dolap" ? num(p.priceDolap) : 0; return v>0 ? v : num(p.price); }
+function channelPrice(p, ch){ const v = ch==="etsy" ? num(p.priceEtsy) : ch==="dolap" ? num(p.priceDolap) : ch==="shopier" ? num(p.priceShopier) : 0; return v>0 ? v : num(p.price); }
+// Channels a product is listed on (besides Türkiye/elden). Old products without the list: all of them.
+const productChannels = p => Array.isArray(p.channels) ? FEE_CHANNELS.filter(c=>p.channels.includes(c.id)) : FEE_CHANNELS;
 const orderStatus = s => ORDER_ALL.some(x=>x.id===s.status) ? s.status : "teslim";
 const isLive = s => orderStatus(s)!=="iptal";
 const isOpen = s => !["teslim","iptal"].includes(orderStatus(s));
@@ -1192,7 +1212,7 @@ function productCard(p){
       num(p.perPlate)>0 && h("div",{class:"muted small"},"Tabla: "+num(p.perPlate)+" adet · "+fmtHours(num(p.perPlate)*num(p.hours))+" · "+NUM.format(num(p.perPlate)*num(p.grams))+" g"),
       num(p.price)>0 && h("div",{class:"chan"},
         h("span",{class:"hd"},"Kanal"),h("span",{class:"hd r"},"Fiyat"),h("span",{class:"hd r"},"Kesinti"),h("span",{class:"hd r"},"Net"),
-        FEE_CHANNELS.map(c=>{ const pr=channelPrice(p,c.id), fee=feeFor(c.id,pr), net=pr-fee-cost;
+        [{id:"turkiye",name:"Türkiye"}, ...productChannels(p)].map(c=>{ const pr=channelPrice(p,c.id), fee=feeFor(c.id,pr), net=pr-fee-cost;
           return [h("span",null,c.name), h("span",{class:"r"},TRY.format(pr)), h("span",{class:"r muted"},"−"+TRY.format(fee)),
             h("b",{class:"r",style:"color:"+(net>0?"var(--good)":"var(--bad)")},TRY.format(net))]; })),
       num(p.price)>0 && h("div",{class:"small mono",style:"color:"+mColor},"Türkiye fiyatında %"+NUM.format(m)+" marj"),
@@ -1346,7 +1366,7 @@ async function logPrint(p, qty, kind){
   }
 }
 const kwhPrice = () => num(state.settings.kwhPrice)>0 ? num(state.settings.kwhPrice) : 4;
-const printerWatt = () => num(state.settings.printerWatt)>0 ? num(state.settings.printerWatt) : 180;
+const printerWatt = () => num(state.settings.printerWatt)>0 ? num(state.settings.printerWatt) : 130;
 const kwhOf = hours => num(hours)*printerWatt()/1000;
 function viewPrint(){
   const target = num(state.settings.targetStock) || 10;
@@ -2087,7 +2107,34 @@ function viewReport(){
     filament:"Hangi renkten ne kadar filament kullandınız ve hangi ürünlerde. Üretim kayıtlarından otomatik hesaplanır.",
     elektrik:"Yazıcı ne kadar çalıştı, ne kadar elektrik harcadı. Ürünlerin baskı süresinden otomatik hesaplanır."}[state.repTab] || "";
   const body = state.repTab==="filament" ? repFilament(P) : state.repTab==="elektrik" ? repPower(P) : repSales(P);
-  return h("div",null, head("Raporlar", desc, actions), P.el, body);
+  return h("div",null, head("Raporlar", desc, actions), P.el, state.repTab!=="satis" ? printCostCard(P) : null, body);
+}
+// "Basma bedeli": filament + electricity spent on production in the period, total and per product.
+function printCostCard(P){
+  const list = state.prints.filter(e=>inRange(e.date, P.pr));
+  if (!list.length) return null;
+  const TL2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:2});
+  const by = new Map(); let fil = 0, el = 0, units = 0, hrs = 0, grams = 0;
+  for (const e of list){
+    const ef = num(e.filamentCost), ee = kwhOf(e.hours)*kwhPrice();
+    fil += ef; el += ee; units += num(e.qty); hrs += num(e.hours); grams += num(e.grams);
+    const r = by.get(e.productId) || {name:e.name, qty:0, fil:0, el:0, hrs:0, grams:0};
+    r.qty += num(e.qty); r.fil += ef; r.el += ee; r.hrs += num(e.hours); r.grams += num(e.grams); by.set(e.productId, r);
+  }
+  const rows = [...by.values()].sort((a,b)=>(b.fil+b.el)-(a.fil+a.el));
+  return h("section",{class:"panel",style:"margin-bottom:16px"},
+    h("div",{class:"sec-head"}, h("h3",null,"Basma bedeli"), h("span",{class:"muted small"},P.pr.label+" · filament + elektrik")),
+    h("div",{class:"cost-sum"},
+      h("div",null, h("span",{class:"muted small"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},fmtG(grams))),
+      h("span",{class:"op"},"+"),
+      h("div",null, h("span",{class:"muted small"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},NUM.format(kwhOf(hrs))+" kWh · "+fmtHours(hrs))),
+      h("span",{class:"op"},"="),
+      h("div",{class:"tot"}, h("span",{class:"muted small"},"Toplam basma bedeli"), h("b",{class:"mono"},TL2.format(fil+el)), h("span",{class:"muted small"},units+" adet · adet başı "+TL2.format(units?(fil+el)/units:0)))),
+    h("div",{class:"table-wrap",style:"margin-top:12px"}, h("table",{class:"ctable"},
+      h("thead",null,h("tr",null,h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Filament"),h("th",{class:"num"},"Elektrik"),h("th",{class:"num"},"Toplam"),h("th",{class:"num"},"Adet başı"))),
+      h("tbody",null, rows.map(r=>h("tr",null, h("td",null,h("b",null,r.name)), h("td",{class:"num mono"},String(r.qty)),
+        h("td",{class:"num mono"},TL2.format(r.fil)), h("td",{class:"num mono"},TL2.format(r.el)), h("td",{class:"num mono"},h("b",null,TL2.format(r.fil+r.el))),
+        h("td",{class:"num mono"},TL2.format(r.qty?(r.fil+r.el)/r.qty:0))))))));
 }
 function noPrints(){
   return emptyBox("Bu dönemde üretim kaydı yok",
@@ -2546,6 +2593,7 @@ function productForm(p, preset){
     extra: inp("pExtra", d.extraCost, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 2.5"}),
     priceEtsy: inp("pPriceEtsy", d.priceEtsy||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     priceDolap: inp("pPriceDolap", d.priceDolap||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
+    priceShopier: inp("pPriceShopier", d.priceShopier||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     price: inp("pPrice", d.price, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 120"}),
     stock: inp("pStock", d.stock==null?10:d.stock, {type:"number",step:"1",inputmode:"numeric"}),
     produced: inp("pProd", p ? producedOf(p) : "", {type:"number",min:"0",step:"1",inputmode:"numeric",placeholder:"ör. 20"}),
@@ -2647,28 +2695,85 @@ function productForm(p, preset){
   drawPhoto();
   const photoBox = h("div",{class:"f full"}, h("span",null,"Ürün fotoğrafı (kapak)"),
     h("div",{class:"photo-pick"}, prev, h("div",null, h("div",{class:"acts"}, pickBtn, delBtn), h("p",{class:"muted",style:"margin:6px 0 0;font-size:.8rem"},"Kare fotoğraf en iyi görünür. Telefondan doğrudan çekebilirsiniz."), photoMsg)), fileIn);
+  // ----- cost breakdown + sales channels with live profit -----
   const calc = h("div",{class:"calc"});
-  const upd = () => { const u=unitVals(); const t={grams:u.grams,hours:u.hours,price:f.price.value,extraCost:f.extra.value,filamentKg:f.kg.value}; const c=costOf(t); calc.replaceChildren(
-    h("span",null,"Maliyet: ",h("b",{class:"mono"},TRY.format(c))),
-    h("span",null,"Birim kâr: ",h("b",{class:"mono"},TRY.format(num(t.price)-c))),
-    h("span",null,"Marj: ",h("b",{class:"mono"},num(t.price)>0?"%"+NUM.format(marginOf(t)):"—"))); };
-  for (const k of ["grams","hours","price","extra","kg","perPlate"]) f[k].addEventListener("input",upd);
-  const tgt = inp("pTarget","",{type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 200"});
+  const unitCost = () => { const u=unitVals(); return costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:f.kg.value}); };
+  const chanFld = {shopier:f.priceShopier, etsy:f.priceEtsy, dolap:f.priceDolap};
+  let chans = Array.isArray(d.channels) ? FEE_CHANNELS.map(c=>c.id).filter(id=>d.channels.includes(id))
+    : FEE_CHANNELS.map(c=>c.id).filter(id=>num(d["price"+id[0].toUpperCase()+id.slice(1)])>0);
+  const chanWrap = h("div",{style:"display:grid;gap:10px"});
+  const addWrap = h("div",{class:"chips",style:"margin:0"});
+  const resLine = (ch, priceEl) => { const out = h("div",{class:"chan-res"});
+    const draw = () => { const c=unitCost(), pr = num(priceEl.value)>0 ? num(priceEl.value) : num(f.price.value);
+      if (!(pr>0)){ out.replaceChildren(h("span",{class:"muted"},"Fiyat yazınca elinize ne kalacağını gösterir.")); return; }
+      const fee = ch==="turkiye" ? 0 : feeFor(ch,pr), net = pr-fee-c, m = net/pr*100;
+      out.replaceChildren(...[
+        h("span",null,"Satış ",h("b",{class:"mono"},TRY.format(pr))),
+        ch!=="turkiye" ? h("span",null,"Kesinti ",h("b",{class:"mono"},"−"+TRY.format(fee))) : null,
+        h("span",null,"Maliyet ",h("b",{class:"mono"},"−"+TRY.format(c))),
+        h("span",{class:"keep",style:"color:"+(net>0?"var(--good)":"var(--bad)")},"Elinize kalan ",h("b",{class:"mono"},TRY.format(net)),num(pr)>0?" (%"+NUM.format(m)+")":"")].filter(Boolean)); };
+    return {out, draw}; };
+  const rowsDraw = [];
+  const drawChans = () => {
+    rowsDraw.length = 0;
+    const tr = resLine("turkiye", f.price); rowsDraw.push(tr.draw);
+    const rows = [h("div",{class:"chan-row"},
+      h("div",{class:"chan-top"}, h("b",null,"Türkiye"), h("span",{class:"muted small"},"Instagram, elden, IBAN · kesinti yok")),
+      f.price, tr.out)];
+    for (const id of chans){ const c = FEE_CHANNELS.find(x=>x.id===id), fld = chanFld[id];
+      fld.placeholder = "boşsa Türkiye fiyatı"+(num(f.price.value)>0?" ("+TRY.format(num(f.price.value))+")":"");
+      const r = resLine(id, fld); rowsDraw.push(r.draw);
+      rows.push(h("div",{class:"chan-row"},
+        h("div",{class:"chan-top"}, h("b",null,c.name), h("button",{class:"btn small ghost",type:"button","aria-label":c.name+" satış yerini kaldır",onclick:()=>{ chans = chans.filter(x=>x!==id); fld.value=""; drawChans(); }},"✕")),
+        fld, r.out)); }
+    chanWrap.replaceChildren(...rows);
+    const left = FEE_CHANNELS.filter(c=>!chans.includes(c.id));
+    addWrap.replaceChildren(...left.map(c=>h("button",{class:"chip",type:"button",onclick:()=>{ chans = FEE_CHANNELS.map(x=>x.id).filter(x=>chans.includes(x)||x===c.id); drawChans(); chanFld[c.id].focus(); }},"+ "+c.name)));
+    addWrap.hidden = !left.length;
+    redrawRes(); };
+  const redrawRes = () => { rowsDraw.forEach(fn=>fn());
+    const u=unitVals(), kg = num(f.kg.value)>0 ? num(f.kg.value) : defaultKgPrice();
+    const TL2 = v => new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:2}).format(v);
+    const fil = u.grams/1000*kg, el = kwhOf(u.hours)*kwhPrice(), wear = u.hours*num(state.settings.hourCost), ex = num(f.extra.value);
+    const per = perNow(), plate = per>0 ? per : 1;
+    const line = (a,b,c) => h("div",{class:"pc-line"}, h("span",null,a), h("span",{class:"muted small"},b), h("b",{class:"mono"},c));
+    calc.replaceChildren(h("div",{class:"pc"},
+      h("b",null, per>0 ? "Tabla basma bedeli ("+per+" adet · "+(u.hours>0?fmtHours(u.hours*plate):"süre yok")+")" : "Basma bedeli (1 adet)"),
+      line("Filament", NUM.format(u.grams*plate)+" g × "+Math.round(kg)+" ₺/kg", TL2(fil*plate)),
+      line("Elektrik", fmtHours(u.hours*plate)+" × "+NUM.format(printerWatt())+" W = "+NUM.format(kwhOf(u.hours*plate))+" kWh × "+TL2(kwhPrice()), TL2(el*plate)),
+      wear>0 && line("Makine payı", fmtHours(u.hours*plate)+" × "+TL2(num(state.settings.hourCost))+"/sa", TL2(wear*plate)),
+      h("div",{class:"pc-line pc-tot"}, h("span",null, per>0 ? "Tabla toplamı" : "Toplam"), h("span"), h("b",{class:"mono"},TL2((fil+el+wear)*plate))),
+      h("div",{class:"pc-sep"}),
+      line("1 adet basma bedeli", per>0 ? "tabla ÷ "+per : "", TL2(fil+el+wear)),
+      line("+ Ek malzeme", "halka, paket…", TL2(ex)),
+      h("div",{class:"pc-line pc-tot"}, h("span",null,"1 adet toplam maliyet"), h("span"), h("b",{class:"mono"},TL2(fil+el+wear+ex))),
+      h("span",{class:"muted small"},"Yazıcı gücü ve elektrik fiyatı Ayarlar → Üretim ve elektrik bölümünden değişir."))); };
+  const upd = () => redrawRes();
+  for (const k of ["grams","hours","price","extra","kg","perPlate","priceShopier","priceEtsy","priceDolap"]) f[k].addEventListener("input",upd);
+  f.price.addEventListener("input",()=>{ for (const id of chans) chanFld[id].placeholder = "boşsa Türkiye fiyatı"+(num(f.price.value)>0?" ("+TRY.format(num(f.price.value))+")":""); });
+  const chanBox = h("div",{class:"full tgt-box"}, h("b",null,"Satış yerleri ve fiyatlar"),
+    h("p",{class:"muted small",style:"margin:0"},"Hangi yerde satıyorsanız ekleyin. Her fiyatın altında kesinti ve maliyet düşülünce elinize ne kalacağı görünür."),
+    chanWrap, addWrap);
+  // Optional: find prices from a target profit
+  const tgt = inp("pTarget","",{type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 50"});
   const tgtOut = h("div",{style:"display:grid;gap:8px"});
-  const updTgt = () => { const u=unitVals(), T=num(tgt.value), c=costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:f.kg.value});
-    if (!(T>0)){ tgtOut.replaceChildren(h("span",{class:"muted small"},"Her satıştan elinize kalmasını istediğiniz net tutarı yazın; panel her kanal için satış fiyatını bulur.")); return; }
-    tgtOut.replaceChildren(...FEE_CHANNELS.map(ch=>{ const pr=priceFor(ch.id,T,c); const fld = ch.id==="etsy"?f.priceEtsy : ch.id==="dolap"?f.priceDolap : f.price;
-      return h("div",{class:"tgt-row"}, h("span",null,ch.id==="shopier"?"Shopier / Instagram":ch.name), h("b",{class:"mono"},TRY.format(pr)),
-        h("button",{class:"btn small",type:"button",onclick:()=>{ fld.value=pr; upd(); toast((ch.id==="shopier"?"Türkiye":ch.name)+" fiyatı "+TRY.format(pr)+" yapıldı"); }},"Kullan")); })); };
+  const updTgt = () => { const T=num(tgt.value), c=unitCost();
+    if (!(T>0)){ tgtOut.replaceChildren(h("span",{class:"muted small"},"Bir adetten elinize kalmasını istediğiniz tutarı yazın; panel her satış yeri için gereken fiyatı bulur.")); return; }
+    const list = [{id:"turkiye",name:"Türkiye"}, ...FEE_CHANNELS.filter(x=>chans.includes(x.id))];
+    tgtOut.replaceChildren(...list.map(ch=>{ const pr = ch.id==="turkiye" ? Math.ceil(T+c) : priceFor(ch.id,T,c); const fld = ch.id==="turkiye" ? f.price : chanFld[ch.id];
+      return h("div",{class:"tgt-row"}, h("span",null,ch.name), h("b",{class:"mono"},TRY.format(pr)),
+        h("button",{class:"btn small",type:"button",onclick:()=>{ fld.value=pr; upd(); toast(ch.name+" fiyatı "+TRY.format(pr)+" yapıldı"); }},"Kullan")); })); };
   for (const k of ["grams","hours","extra","kg","perPlate"]) f[k].addEventListener("input",updTgt);
-  tgt.addEventListener("input",updTgt); drawMode();
-  const tgtBox = h("div",{class:"full tgt-box"}, h("b",null,"Hedef kârdan fiyat hesapla"), field("Bir adetten elime kalsın (₺)",tgt), tgtOut);
+  tgt.addEventListener("input",updTgt);
+  const tgtBox = h("details",{class:"full tgt-box"}, h("summary",{style:"cursor:pointer;font-weight:700"},"Hedef kârdan fiyat bul"), field("Bir adetten elime kalsın (₺)",tgt), tgtOut);
+  tgtBox.addEventListener("toggle",updTgt);
+  drawChans(); drawMode();
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       if (!f.name.value.trim()){ f.name.focus(); return; }
       if (busy){ toast("Fotoğraf yükleniyor, birkaç saniye bekleyin"); return; }
       const {id:_pid, ...prev} = p||{};
       const body = {...prev, name:f.name.value.trim(),category:f.category.value,material:f.material.value,color:f.color.value.trim(),
-        grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:num(f.priceEtsy.value),priceDolap:num(f.priceDolap.value),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
+        grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:chans.includes("etsy")?num(f.priceEtsy.value):0,priceDolap:chans.includes("dolap")?num(f.priceDolap.value):0,priceShopier:chans.includes("shopier")?num(f.priceShopier.value):0,channels:chans.slice(),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
         createdAt:d.createdAt||Date.now()};
       const uv = unitVals(), cg = uv.colors.map(x=>({color:x.color, grams:x.grams}));
       if (cg.length) body.colorGrams = cg; else delete body.colorGrams;
@@ -2694,7 +2799,7 @@ function productForm(p, preset){
         priced.length>1 && h("button",{class:"chip",type:"button",onclick:()=>setKg(avgSpoolKg())},"Ortalama · "+Math.round(avgSpoolKg())+" ₺"),
         h("button",{class:"chip",type:"button",onclick:()=>{ f.kg.value=""; f.kg.dispatchEvent(new Event("input")); }},"Varsayılan")));
       return wrap; })(),
-    field("Ek malzeme (₺/adet)",f.extra), field("Türkiye fiyatı (₺) · Shopier, Instagram",f.price), field("Etsy fiyatı (₺)",f.priceEtsy), field("Dolap fiyatı (₺)",f.priceDolap), h("p",{class:"muted full",style:"margin:-4px 0 0;font-size:.8rem"},"Ek malzeme: anahtarlık halkası, zincir, paketleme gibi baskı dışı masraflar."), h("div",{class:"full"},calc), tgtBox, field("Not",f.note,true),
+    field("Ek malzeme (₺/adet)",f.extra), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Anahtarlık halkası, zincir, paketleme gibi baskı dışı masraflar."), h("div",{class:"full"},calc), chanBox, tgtBox, field("Not",f.note,true),
     h("button",{type:"submit",hidden:true}));
   openSheet(p?"Ürünü düzenle":"Yeni ürün", form,
     h("div",{class:"sheet-foot"},
@@ -2874,7 +2979,7 @@ function settingsForm(){
       const fees = {}; for (const c of FEE_CHANNELS){ const x=fe[c.id]; fees[c.id]={pct:num(x.pct.value),fixed:num(x.fixed.value),flatBelow:num(x.flatBelow.value),flatFee:num(x.flatFee.value),vat:x.vat.checked}; }
       if (await saveSettings({shopName:f.shop.value.trim()||"Katman Stüdyo", filamentKg:num(f.kg.value), filamentPriceMode:f.avg.checked?"avg":"fixed", hourCost:num(f.hr.value), targetStock:Math.max(0,Math.round(num(f.target.value))), deadline:f.deadline.value, filamentLow:Math.max(0,Math.round(num(f.low.value))), autoBackup:f.auto.checked, printerWatt:num(f.watt.value)||180, kwhPrice:num(f.kwh.value), autoFilament:f.autoFil.checked, fees})){ closeSheet(); toast("Ayarlar kaydedildi"); } }},
     field("Mağaza adı",f.shop,true),
-    field("Varsayılan filament fiyatı (₺ / kg)",f.kg), field("Makine maliyeti (₺ / saat)",f.hr),
+    field("Varsayılan filament fiyatı (₺ / kg)",f.kg), field("Makine yıpranma payı (₺ / saat) · elektrik hariç, istemezseniz 0",f.hr),
     h("label",{class:"check full",for:"stAvg"}, f.avg, avgSpoolKg()>0 ? "Bunun yerine stoktaki makaraların ortalamasını kullan (şu an "+TRY.format(avgSpoolKg())+" / kg)" : "Stoktaki makaraların ortalamasını kullan (önce Filament stoğuna makara fiyatı girin)"),
     h("p",{class:"muted full",style:"margin:0;font-size:.85rem"},"Varsayılan fiyat, kendi filament fiyatı girilmemiş ürünlerde kullanılır. Bir ürüne özel fiyat vermek için ürünü düzenleyin."),
     h("p",{class:"muted full",style:"margin:0;font-size:.85rem"},"Makine maliyeti: elektrik, nozul/tabla aşınması ve bakım için saat başına ayırdığınız tutar. Ürün maliyeti = gram × filament fiyatı + baskı saati × makine maliyeti + ek malzeme."),

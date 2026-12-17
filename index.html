@@ -1988,7 +1988,12 @@ function periodRange(kind, off){
   if (kind==="hafta"){ const a = addDays(weekStart(now), off*7), b = addDays(a,6); return {from:ymd(a), to:ymd(b), label:a.getDate()+" "+MONTHS[a.getMonth()]+" – "+b.getDate()+" "+MONTHS[b.getMonth()]+" "+b.getFullYear()}; }
   if (kind==="ay"){ const a = new Date(now.getFullYear(), now.getMonth()+off, 1), b = new Date(a.getFullYear(), a.getMonth()+1, 0); const l=a.toLocaleDateString("tr-TR",{month:"long",year:"numeric"}); return {from:ymd(a), to:ymd(b), label:l.charAt(0).toUpperCase()+l.slice(1)}; }
   if (kind==="yil"){ const y = now.getFullYear()+off; return {from:y+"-01-01", to:y+"-12-31", label:String(y)}; }
-  return {from:"0000", to:"9999", label:"Tüm zamanlar"};
+  // "Tümü": from the first record until today (previous period is empty, so no comparison).
+  if (off<0) return {from:"9999-12-30", to:"9999-12-30", label:""};
+  const t = today();
+  const ds = [...state.prints, ...state.sales, ...(state.filamentBuys||[])].map(x=>str(x.date)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  const from = ds.length && ds[0] < t ? ds[0] : t, to = ds.length && ds[ds.length-1] > t ? ds[ds.length-1] : t;
+  return {from, to, label:"Başlangıçtan beri"};
 }
 function groupBuys(list, keyFn, nameFn){
   const m = new Map();
@@ -2228,6 +2233,10 @@ function repBuckets(kind, pr){
   let list;
   if (kind==="hafta") list = Array.from({length:7},(_,i)=>{ const d=addDays(a,i), k=ymd(d); return {from:k,to:k,label:DAYS[i],title:DAYS[i]+" "+d.getDate()+" "+MONTHS[d.getMonth()]}; });
   else if (kind==="ay"){ const n = parseYmd(pr.to).getDate(); list = Array.from({length:n},(_,i)=>{ const d=new Date(a.getFullYear(),a.getMonth(),i+1), k=ymd(d); return {from:k,to:k,label:(i===0||((i+1)%10===0 && i+1<n-1)||i===n-1)?String(i+1):"",title:(i+1)+" "+MONTHS[d.getMonth()]}; }); }
+  else if (kind==="tumu"){ const z = parseYmd(pr.to); let n = (z.getFullYear()-a.getFullYear())*12 + z.getMonth()-a.getMonth() + 1;
+    if (n<=36) list = Array.from({length:n},(_,i)=>{ const d=new Date(a.getFullYear(),a.getMonth()+i,1), m=d.getMonth(), y=d.getFullYear();
+      return {from:ymd(d), to:ymd(new Date(y,m+1,0)), label:MONTHS[m]+(i===0||m===0?" "+String(y).slice(2):""), title:MONTHS[m]+" "+y}; });
+    else list = Array.from({length:z.getFullYear()-a.getFullYear()+1},(_,i)=>{ const y=a.getFullYear()+i; return {from:y+"-01-01", to:y+"-12-31", label:String(y), title:String(y)}; }); }
   else { const y = a.getFullYear(); list = Array.from({length:12},(_,i)=>({from:ymd(new Date(y,i,1)), to:ymd(new Date(y,i+1,0)), label:MONTHS[i], title:MONTHS[i]+" "+y})); }
   for (const b of list) b.cur = t>=b.from && t<=b.to;
   return list;
@@ -2250,8 +2259,8 @@ function periodBar(){
   return {pr, kind, off, el: h("div",{class:"rep-bar"},
     h("div",{class:"seg",role:"group","aria-label":"Rapor türü"}, [["satis","Satış"],["filament","Filament"],["elektrik","Elektrik"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(state.repTab===id),onclick:()=>{ state.repTab=id; render(); }},n))),
     h("div",{class:"row",style:"gap:10px"},
-      h("div",{class:"seg",role:"group","aria-label":"Dönem"}, [["hafta","Hafta"],["ay","Ay"],["yil","Yıl"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(kind===id),onclick:()=>{ state.repPeriod=id; state.repOffset=0; render(); }},n))),
-      h("div",{class:"pnav"},
+      h("div",{class:"seg",role:"group","aria-label":"Dönem"}, [["hafta","Hafta"],["ay","Ay"],["yil","Yıl"],["tumu","Tümü"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(kind===id),onclick:()=>{ state.repPeriod=id; state.repOffset=0; render(); }},n))),
+      kind==="tumu" ? h("div",{class:"pnav"},h("b",null,pr.label)) : h("div",{class:"pnav"},
         h("button",{class:"btn small",type:"button","aria-label":"Önceki dönem",onclick:()=>{ state.repOffset--; render(); }},"‹"),
         h("b",null,pr.label),
         h("button",{class:"btn small",type:"button","aria-label":"Sonraki dönem",disabled:off>=0,onclick:()=>{ state.repOffset++; render(); }},"›"))))};
@@ -2797,7 +2806,7 @@ function productForm(p, preset){
     const per = perNow();
     cgSum.textContent = t>0
       ? "Toplam "+NUM.format(r2(t))+" g (renklerden hesaplandı)"+(mode==="plate" && per>0 ? " · 1 adet "+NUM.format(r2(t/per))+" g" : "")
-      : "Renk gramlarını yazarsanız toplam gram kendiliğinden hesaplanır. Boş bırakırsanız toplam gram renklere eşit bölünür (tahmini).";
+      : "Her rengin yanına dilimleyicide gördüğünüz gramı yazın; toplam kendiliğinden hesaplanır. Başka renk için “+ Renk”.";
     upd(); updTgt(); };
   const addCg = (color, grams) => {
     if (cgRows.length>=MAX_COLORS) return;
@@ -2805,7 +2814,7 @@ function productForm(p, preset){
     const g = h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
     const dot = h("span",{class:"sw",style:"background:"+colorOf(color)});
     const row = h("div",{class:"cg-row"}, dot, c, g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕"));
-    const r = {c, g, row};
+    const r = {c, g, row, dot};
     c.addEventListener("input",()=>{ dot.style.background = colorOf(c.value); }); g.addEventListener("input",updCg);
     cgRows.push(r); cgWrap.append(row); addBtn.hidden = cgRows.length>=MAX_COLORS;
   };
@@ -2813,6 +2822,16 @@ function productForm(p, preset){
     : Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams.map(x=>({color:x.color, grams:num(x.grams)>0 ? r2(num(x.grams)*k0) : ""}))
     : colorNames(d).map(n=>({color:n, grams:""}));
   cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color), x.grams));
+  // Colors typed on the Temel tab appear here as rows; at least one empty row is always shown.
+  const syncCg = () => {
+    for (const n of colorNames({color:f.color.value}).map(normColor)){
+      if (cgRows.some(r=>str(r.c.value).trim().toLocaleLowerCase("tr")===n.toLocaleLowerCase("tr"))) continue;
+      const empty = cgRows.find(r=>!str(r.c.value).trim());
+      if (empty){ empty.c.value = n; empty.dot.style.background = colorOf(n); } else addCg(n,"");
+    }
+    if (!cgRows.length) addCg("","");
+    updCg();
+  };
   const drawMode = () => {
     const pl = mode==="plate";
     gLbl.textContent = pl ? "Toplam filament (gram, tam tabla)" : "Filament (gram, 1 adet)";
@@ -2944,7 +2963,7 @@ function productForm(p, preset){
   const tabBtns = [["temel","Temel"],["uretim","Üretim"],["fiyat","Fiyat"]].map(([id,t])=>h("button",{type:"button","data-t":id,onclick:()=>showTab(id)},t));
   const ftabs = h("div",{class:"ftabs full"}, h("div",{class:"seg",role:"tablist"},tabBtns));
   function showTab(id){ ftab = id; for (const [k,g] of Object.entries(groups)) g.hidden = k!==id; tabBtns.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===id)));
-    if (id==="fiyat") redrawRes(); const sc = form.closest(".sheet-body") || form.parentElement; if (sc && sc.scrollTo) sc.scrollTo({top:0}); }
+    if (id==="fiyat") redrawRes(); if (id==="uretim") syncCg(); const sc = form.closest(".sheet-body") || form.parentElement; if (sc && sc.scrollTo) sc.scrollTo({top:0}); }
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       if (!f.name.value.trim()){ showTab("temel"); f.name.focus(); return; }
       if (busy){ toast("Fotoğraf yükleniyor, birkaç saniye bekleyin"); return; }

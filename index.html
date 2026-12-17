@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Otin3d Panel</title>
-<meta name="theme-color" content="#1c6b56">
+<meta name="theme-color" content="#f7f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131517" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,39 +16,31 @@
 <style>
 /* Layout: left sidebar on wide screens, bottom tab bar on phones; one working view at a time; forms open in a sheet. Layer-line motif from FDM printing. */
 :root{
-  --bg:#f5f2ec; --surface:#ffffff; --surface-2:#f0ece4; --ink:#1b2321; --muted:#68716d; --line:#e4ded3;
-  --accent:#1c6b56; --accent-ink:#ffffff; --accent-soft:#e0efe8;
-  --amber:#b16b14; --amber-soft:#f8ebd6; --rose:#b8322c; --rose-soft:#f9e3e0;
-  --good:#1f7a3d; --warn:#a86207; --bad:#b42318;
-  --hero-a:#1d6b57; --hero-b:#123f34;
-  --p-instagram:#b8336f; --p-tiktok:#222b2a; --p-facebook:#1c64d6; --p-pinterest:#cf1530; --p-shopier:#6a46c9; --p-etsy:#d4571a; --p-dolap:#0e8a72; --p-elden:#a8731a; --p-diger:#6b7a77;
-  --shadow:0 1px 2px rgb(40 30 10 / .04), 0 6px 20px rgb(40 30 10 / .06);
-  --shadow-lg:0 24px 60px rgb(20 20 10 / .22);
+  --bg:#f7f5f1; --surface:#ffffff; --surface-2:#f2efe9; --ink:#2a2f33; --muted:#7a8187; --line:#ebe6df;
+  --accent:#4f8f7c; --accent-ink:#ffffff; --accent-soft:#e4f1ec;
+  --amber:#b98137; --amber-soft:#fbf0dd; --rose:#c2655f; --rose-soft:#fbe7e4;
+  --lilac:#8b7bc4; --lilac-soft:#eeeafa; --sky:#5b93c2; --sky-soft:#e5eff8;
+  --good:#4a956a; --warn:#b98137; --bad:#c2554f;
+  --hero-a:#dcefe7; --hero-b:#ece7f7;
+  --p-instagram:#c76b94; --p-tiktok:#4a5250; --p-facebook:#5b8fd6; --p-pinterest:#d0606e; --p-shopier:#8b74cf; --p-etsy:#de8a55; --p-dolap:#3fa58c; --p-elden:#c99a4b; --p-diger:#8a9895;
+  --shadow:0 1px 2px rgb(40 35 30 / .03), 0 4px 16px rgb(40 35 30 / .045);
+  --shadow-lg:0 24px 60px rgb(30 30 30 / .18);
   --f-display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
-  --r:16px; --side:248px;
+  --r:18px; --side:244px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0c1110; --surface:#131a18; --surface-2:#1a2321; --ink:#e7eeeb; --muted:#93a39e; --line:#232e2b;
-  --accent:#5cc9a7; --accent-ink:#06201a; --accent-soft:#163029;
-  --amber:#e8a854; --amber-soft:#2e2517; --rose:#f08a80; --rose-soft:#36201e;
-  --good:#64cf92; --warn:#e8a854; --bad:#f08a80;
-  --hero-a:#1b4b3f; --hero-b:#0e2621;
-  --p-instagram:#e0679c; --p-tiktok:#cfd8d6; --p-facebook:#6aa1f5; --p-pinterest:#f0596b; --p-shopier:#a48bf0; --p-etsy:#f08a4f; --p-dolap:#3fc3a6; --p-elden:#e8b45a; --p-diger:#90a29e;
-  --shadow:0 1px 2px rgb(0 0 0 / .35), 0 8px 24px rgb(0 0 0 / .25);
-  --shadow-lg:0 24px 60px rgb(0 0 0 / .55);
+  --bg:#131517; --surface:#1b1e21; --surface-2:#23272b; --ink:#e7e9eb; --muted:#9aa1a7; --line:#2b3035;
+  --accent:#8fcab6; --accent-ink:#102620; --accent-soft:#1f302b;
+  --amber:#e3b578; --amber-soft:#30281c; --rose:#ec9a92; --rose-soft:#352322;
+  --lilac:#b5a8ea; --lilac-soft:#2a2638; --sky:#93bde3; --sky-soft:#1f2a35;
+  --good:#8fd0a6; --warn:#e3b578; --bad:#ec8f86;
+  --hero-a:#1e2b27; --hero-b:#262337;
+  --p-instagram:#e594b8; --p-tiktok:#cfd6d4; --p-facebook:#8fb3ea; --p-pinterest:#ee8f9a; --p-shopier:#b3a2ee; --p-etsy:#f0ab7e; --p-dolap:#7fd0bb; --p-elden:#e6c07e; --p-diger:#a5b2af;
+  --shadow:0 1px 2px rgb(0 0 0 / .3), 0 6px 20px rgb(0 0 0 / .22);
+  --shadow-lg:0 24px 60px rgb(0 0 0 / .5);
   color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0c1110; --surface:#131a18; --surface-2:#1a2321; --ink:#e7eeeb; --muted:#93a39e; --line:#232e2b;
-  --accent:#5cc9a7; --accent-ink:#06201a; --accent-soft:#163029;
-  --amber:#e8a854; --amber-soft:#2e2517; --rose:#f08a80; --rose-soft:#36201e;
-  --good:#64cf92; --warn:#e8a854; --bad:#f08a80;
-  --hero-a:#1b4b3f; --hero-b:#0e2621;
-  --p-instagram:#e0679c; --p-tiktok:#cfd8d6; --p-facebook:#6aa1f5; --p-pinterest:#f0596b; --p-shopier:#a48bf0; --p-etsy:#f08a4f; --p-dolap:#3fc3a6; --p-elden:#e8b45a; --p-diger:#90a29e;
-  --shadow:0 1px 2px rgb(0 0 0 / .35), 0 8px 24px rgb(0 0 0 / .25);
-  --shadow-lg:0 24px 60px rgb(0 0 0 / .55);
-  color-scheme:dark}
 
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -108,7 +101,8 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 .side-foot button:hover{background:var(--surface-2);color:var(--ink)}
 
 .view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-.view-head p{margin:5px 0 0;color:var(--muted);max-width:62ch}
+.view-head p{margin:4px 0 0;color:var(--muted);max-width:60ch;font-size:.88rem}
+@media (max-width:700px){.view-head p{display:none}.view-head h2{font-size:1.35rem}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:background .15s,border-color .15s,transform .1s}
@@ -134,14 +128,14 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 .stack{display:grid;gap:16px;align-content:start}
 
 /* hero */
-.hero{position:relative;overflow:hidden;border-radius:20px;padding:22px 22px 20px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;box-shadow:var(--shadow)}
-.hero::after{content:"";position:absolute;inset:auto -40px -60px auto;width:260px;height:200px;background:repeating-linear-gradient(180deg,rgb(255 255 255 / .09) 0 2px,transparent 2px 7px);border-radius:50%;transform:rotate(-12deg);pointer-events:none}
-.hero .eyebrow{margin:0 0 4px;font-size:.82rem;opacity:.8}
-.hero h2{font-size:1.75rem;color:#fff}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:22px 22px 20px;margin-bottom:16px;color:var(--ink);border:1px solid var(--line);background:linear-gradient(135deg,var(--hero-a),var(--hero-b));display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;box-shadow:var(--shadow)}
+.hero::after{content:"";position:absolute;inset:auto -40px -60px auto;width:260px;height:200px;background:repeating-linear-gradient(180deg,color-mix(in srgb,var(--accent) 12%,transparent) 0 2px,transparent 2px 7px);border-radius:50%;transform:rotate(-12deg);pointer-events:none}
+.hero .eyebrow{margin:0 0 4px;font-size:.82rem;color:var(--muted)}
+.hero h2{font-size:1.7rem;color:var(--ink)}
 .hero .row{position:relative;z-index:1}
-.hero .btn{background:rgb(255 255 255 / .14);border-color:rgb(255 255 255 / .25);color:#fff}
-.hero .btn:hover{background:rgb(255 255 255 / .22)}
-.hero .btn.primary{background:#fff;color:#123f34;border-color:#fff}
+.hero .btn{background:color-mix(in srgb,var(--surface) 75%,transparent);border-color:var(--line);color:var(--ink)}
+.hero .btn:hover{background:var(--surface)}
+.hero .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .countdown{display:inline-flex;align-items:center;gap:8px;margin-top:10px;background:rgb(255 255 255 / .14);border-radius:999px;padding:4px 12px 4px 6px;font-size:.82rem;font-weight:600}
 .countdown b{background:#fff;color:#a52a24;border-radius:999px;padding:1px 8px;font-family:var(--f-mono)}
 
@@ -363,6 +357,33 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:60;font-size:.9rem;max-width:calc(100% - 32px);box-shadow:var(--shadow-lg)}
 @media (min-width:900px){.toast{bottom:24px;left:calc(50% + var(--side)/2)}}
 .example-tag{font-size:.7rem;color:var(--amber);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.rep-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.pnav{display:flex;align-items:center;gap:6px}
+.pnav b{min-width:9.5em;text-align:center;font-weight:600}
+.chart{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:var(--gap,8px);align-items:end;height:200px;padding-top:6px}
+.chart .bcol{display:grid;grid-template-rows:1fr auto;gap:6px;height:100%;min-width:0;text-align:center}
+.chart .bwrap{display:flex;align-items:flex-end;justify-content:center;height:100%;min-height:0;min-width:0;position:relative;border-bottom:1px solid var(--line)}
+.chart .stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:stretch;flex:0 0 auto;width:80%;max-width:34px;max-height:100%;border-radius:7px 7px 3px 3px;overflow:hidden;background:var(--surface-2)}
+.chart .stack i{display:block;min-height:0}
+.chart small{font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:visible;display:flex;justify-content:center;min-height:1.1em}
+.chart .bcol.cur small{color:var(--ink);font-weight:700}
+.chart .bcol:hover .stack{outline:2px solid var(--accent-soft)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);vertical-align:-2px;flex:none}
+.ctable td{vertical-align:top}
+.ctable .prods{font-size:.8rem;color:var(--muted)}
+.share{height:6px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin-top:4px}
+.share i{display:block;height:100%}
+.note-soft{background:var(--sky-soft);border-radius:12px;padding:10px 14px;font-size:.86rem;margin-bottom:16px}
+.trash-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.trash-row:first-child{border-top:0}
+.trash-row .tag{font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--lilac-soft);color:var(--lilac)}
+.trash-row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:560px){.trash-row{grid-template-columns:minmax(0,1fr)}.trash-row .acts{justify-content:flex-start}}
+.cg-row{display:grid;grid-template-columns:auto minmax(0,1fr) 84px auto;gap:8px;align-items:center}
+.cg-sum{font-size:.8rem;color:var(--muted)}
 .login{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);padding:20px}
 .login[hidden]{display:none}
 .login-card{width:min(380px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 22px;display:grid;gap:12px}
@@ -443,7 +464,8 @@ const NAV = [
   {id:"filament",name:"Filament",icon:"filament",group:"Üretim"},
   {id:"fikirler",name:"Fikir atölyesi",icon:"fikir",group:"Üretim"},
   {id:"musteriler",name:"Müşteriler",icon:"musteri",group:"Analiz"},
-  {id:"rapor",name:"Aylık rapor",icon:"rapor",group:"Analiz"}];
+  {id:"rapor",name:"Raporlar",icon:"rapor",group:"Analiz"},
+  {id:"cop",name:"Geri dönüşüm",icon:"cop",group:"Analiz"}];
 const BOTTOM = ["panel","satislar","urunler","baski"];
 const VIEWS = NAV.map(n=>n.id);
 const TRY = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
@@ -466,7 +488,8 @@ const DEFAULT_FEES = {
 
 // ---------- state ----------
 const state = {
-  products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[],
+  products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[], prints:[], trash:[],
+  repTab:"satis", repPeriod:"ay", repOffset:0,
   settings:{filamentKg:650, hourCost:5, shopName:"Katman Stüdyo", targetStock:10, deadline:"2026-12-26", filamentLow:200, fees:JSON.parse(JSON.stringify(DEFAULT_FEES))},
   loaded:{}, mode:"loading", readOnly:false,
   filter:"Tümü", selecting:false, selected:new Set(), openCards:new Set(), custQ:"", repMonth:"", filTab:"stok", buyPeriod:"ay", buyOffset:0, ideaFilter:"aktif", orderFilter:"acik", weekOffset:0, generated:null, genError:"", genBusy:false,
@@ -565,12 +588,13 @@ function deleteSale(s){
   const tk = takenOf(s), p = productById(s.productId);
   const cb = h("input",{type:"checkbox",id:"dRestock",checked:true});
   openSheet("Silme onayı", h("div",{style:"display:grid;gap:10px"},
-      h("p",{style:"margin:0"},"Bu sipariş kaydı silinsin mi? Bu işlem geri alınamaz."),
+      h("p",{style:"margin:0"},"Bu sipariş kaydı silinsin mi? 30 gün boyunca Geri dönüşüm kutusundan geri getirebilirsiniz."),
       tk>0 && p && h("label",{class:"check",for:"dRestock"}, cb, tk+" adet “"+p.name+"” stoğa geri eklensin")),
     h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
       h("button",{class:"btn primary",type:"button",style:"background:var(--bad);border-color:var(--bad)",onclick:async()=>{
         closeSheet();
-        if (await remove("sales", s.id)){ if (tk>0 && p && cb.checked) await adjustStock(p.id, tk); toast("Silindi"); } }},"Sil")));
+        const back = tk>0 && p && cb.checked;
+        if (await remove("sales", s.id, back ? {restock:tk, productId:p.id} : null)){ if (back) await adjustStock(p.id, tk); toast("Geri dönüşüm kutusuna taşındı"); } }},"Sil")));
 }
 function saleGross(s){ return isLive(s) ? num(s.qty)*num(s.unitPrice) : 0; }
 function saleFee(s){ if (!isLive(s)) return 0; return s.platform==="dolap" ? num(s.qty)*feeFor("dolap", num(s.unitPrice)) : feeFor(s.platform, saleGross(s)); }
@@ -581,7 +605,7 @@ function toast(msg){
 }
 
 // ---------- data layer ----------
-const COLS = ["products","posts","sales","ideas","filaments","customers","filamentBuys"];
+const COLS = ["products","posts","sales","ideas","filaments","customers","filamentBuys","prints","trash"];
 let localSeq = 0;
 async function save(col, id, data){
   const body = JSON.parse(JSON.stringify(data));
@@ -598,7 +622,19 @@ async function save(col, id, data){
   else state[col].push({...body, id:"local"+(++localSeq)});
   render(); return true;
 }
-async function remove(col, id){
+// Deleting moves the record to the recycle bin ("trash"); it can be restored for 30 days.
+async function remove(col, id, meta){
+  const item = (state[col]||[]).find(x=>x.id===id);
+  if (item && col!=="trash"){
+    const {id:_i, ...data} = item;
+    const tid = col+"__"+String(id).slice(0,120)+"__"+Date.now().toString(36);
+    const entry = {col, docId:id, data, deletedAt:Date.now(), by:me?me.email:""};
+    if (meta) entry.meta = meta;
+    if (!(await save("trash", tid, entry))) return false;
+  }
+  return hardRemove(col, id);
+}
+async function hardRemove(col, id){
   if (db){ try{ await db.collection(col).doc(id).delete(); markDirty(); return true; }catch(e){ return writeFailed(e); } }
   state[col] = state[col].filter(x=>x.id!==id); render(); return true;
 }
@@ -649,7 +685,7 @@ function restoreFromFile(){
     try{ data = JSON.parse(await file.text()); }catch{ toast("Dosya okunamadı. Panelden indirdiğiniz .json yedeğini seçin."); return; }
     if (!data || data.app!=="Katman Stüdyo" || typeof data.collections!=="object"){ toast("Bu dosya bir Katman Stüdyo yedeği değil."); return; }
     const counts = COLS.map(c=>[c, Array.isArray(data.collections[c]) ? data.collections[c].length : 0]);
-    const names = {products:"ürün",sales:"sipariş",posts:"gönderi",ideas:"fikir",filaments:"makara",customers:"müşteri notu",filamentBuys:"filament alımı"};
+    const names = {products:"ürün",sales:"sipariş",posts:"gönderi",ideas:"fikir",filaments:"makara",customers:"müşteri notu",filamentBuys:"filament alımı",prints:"üretim kaydı",trash:"çöp kutusu kaydı"};
     const when = data.createdAt ? new Date(data.createdAt).toLocaleString("tr-TR") : "?";
     openSheet("Yedekten geri yükle", h("div",{style:"display:grid;gap:10px"},
         h("p",{style:"margin:0"},"Yedek tarihi: "+when),
@@ -836,7 +872,7 @@ function render(){
   const more = document.getElementById("moreBtn"); if (more){ if (!BOTTOM.includes(v)) more.setAttribute("aria-current","page"); else more.removeAttribute("aria-current"); }
   const nv = NAV.find(n=>n.id===v); document.getElementById("topTitle").textContent = nv ? nv.name : "";
   for (const el of document.querySelectorAll(".shopName")) el.textContent = str(state.settings.shopName) || "Katman Stüdyo";
-  loadBrandLogo(); drawBackupStatus();
+  loadBrandLogo(); drawBackupStatus(); purgeTrash();
   const main = document.getElementById("main");
   const notices = [];
   if (state.mode === "local") notices.push(h("div",{class:"notice"},"Veritabanına bağlanılamadı (internet bağlantısını kontrol edin). Bu sırada eklediğiniz bilgiler kaydedilmez."));
@@ -844,7 +880,7 @@ function render(){
   if (state.readOnly) notices.push(h("div",{class:"notice"},"Bu sayfayı yalnızca görüntüleyebilirsiniz. Değişiklik için sahibinden düzenleme izni isteyin."));
   if (state.slow) notices.push(h("div",{class:"notice"},"Kayıtlar henüz yüklenemedi; gösterilenler güncel olmayabilir."));
   const loading = state.mode === "loading" || state.mode === "auth" || (state.mode === "db" && !COLS.every(c=>state.loaded[c]) && !state.slow);
-  const body = loading ? h("div",{class:"thinking"},h("div",{class:"layers"}),"Kayıtlar yükleniyor…") : ({panel:viewPanel,urunler:viewProducts,baski:viewPrint,icerik:viewContent,satislar:viewSales,fikirler:viewIdeas,filament:viewFilament,musteriler:viewCustomers,rapor:viewReport})[v]();
+  const body = loading ? h("div",{class:"thinking"},h("div",{class:"layers"}),"Kayıtlar yükleniyor…") : ({panel:viewPanel,urunler:viewProducts,baski:viewPrint,icerik:viewContent,satislar:viewSales,fikirler:viewIdeas,filament:viewFilament,musteriler:viewCustomers,rapor:viewReport,cop:viewTrash})[v]();
   main.replaceChildren(...notices, body);
 }
 
@@ -1161,7 +1197,7 @@ function productCard(p){
       p.note && h("p",{class:"muted",style:"margin:0;font-size:.85rem"},p.note)),
     p.archived ? h("div",{class:"card-actions"},
       h("button",{class:"btn small",type:"button",onclick:()=>restoreProduct(p)},"Geri al"),
-      h("button",{class:"btn small ghost danger",type:"button",onclick:()=>confirmDelete("“"+p.name+"” kalıcı olarak silinsin mi? Satış kayıtlarındaki maliyet bilgisi de kaybolur.",()=>remove("products",p.id))},"Kalıcı sil")) :
+      h("button",{class:"btn small ghost danger",type:"button",onclick:()=>confirmDelete("“"+p.name+"” silinsin mi?",()=>remove("products",p.id))},"Sil")) :
     state.selecting ? null :
     h("div",{class:"card-actions"},
       h("button",{class:"btn small primary",type:"button",onclick:()=>saleForm({productId:p.id})},"Sipariş"),
@@ -1177,15 +1213,16 @@ function safeColor(c){
   for (const [k,v] of Object.entries(COLOR_WORDS)) if (s.includes(k)) return v;
   return "var(--surface-2)";
 }
-let stockTimers = {};
+let stockTimers = {}, stockMade = {};
 function bumpStock(p, d){
   const old = num(p.stock);
   const cur = (d<0 && old<=0) ? old : old+d;
   if (cur===old) return;
-  if (d>0) p.produced = producedOf(p)+d;
+  if (d>0){ p.produced = producedOf(p)+d; stockMade[p.id] = (stockMade[p.id]||0)+d; }
   p.stock = cur; render();
   clearTimeout(stockTimers[p.id]);
-  stockTimers[p.id] = setTimeout(()=>{ const {id,...rest}=p; save("products",id,rest); }, 600);
+  stockTimers[p.id] = setTimeout(async ()=>{ const {id,...rest}=p; const made = stockMade[id]||0; stockMade[id] = 0;
+    if (await save("products",id,rest)) logPrint(p, made, "stok"); }, 600);
 }
 
 // ----- Content calendar -----
@@ -1269,8 +1306,46 @@ function printRows(){
 }
 async function platePrinted(r){
   const {id,...rest} = r.p;
-  if (await save("products", id, {...rest, stock:num(r.p.stock)+r.per, produced:producedOf(r.p)+r.per})) toast(r.p.name+": stok +"+r.per);
+  if (await save("products", id, {...rest, stock:num(r.p.stock)+r.per, produced:producedOf(r.p)+r.per})){ toast(r.p.name+": stok +"+r.per); logPrint(r.p, r.per, "tabla"); }
 }
+// ----- Production log: every printed batch is stored with its date, machine hours and grams per filament color -----
+// Filament spools of one color: exact name match first, else a name that contains the color word ("Kırmızı PLA", "Elegoo kırmızı").
+function filamentsOfColor(color){
+  const k = keyOf(color); if (!k) return [];
+  const exact = state.filaments.filter(f=>keyOf(f.name)===k || keyOf(f.color)===k);
+  return exact.length ? exact : state.filaments.filter(f=>keyOf(f.name).split(/[\s\-·,]+/).includes(k));
+}
+const normColor = c => { const t = str(c).trim().replace(/\s+/g," "); return t ? t.charAt(0).toLocaleUpperCase("tr")+t.slice(1).toLocaleLowerCase("tr") : "Belirtilmemiş"; };
+const colorNames = p => str(p && p.color).split(/,|\/|\+|&|\bve\b/i).map(x=>x.trim()).filter(Boolean);
+// Grams per color for ONE unit: the colors entered in the product form, else total grams split evenly over the listed colors.
+function colorSplit(p){
+  const list = Array.isArray(p && p.colorGrams) ? p.colorGrams.filter(c=>str(c.color).trim() && num(c.grams)>0) : [];
+  if (list.length) return {est:false, parts:list.map(c=>({color:normColor(c.color), grams:num(c.grams)}))};
+  const g = num(p && p.grams); if (!(g>0)) return {est:true, parts:[]};
+  const names = colorNames(p);
+  if (!names.length) return {est:true, parts:[{color:"Belirtilmemiş", grams:g}]};
+  return {est:true, parts:names.map(n=>({color:normColor(n), grams:g/names.length}))};
+}
+function printEntry(p, qty, date, kind){
+  const cs = colorSplit(p);
+  return {date:date||today(), at:Date.now(), productId:p.id, name:p.name, qty, hours:qty*num(p.hours), grams:qty*num(p.grams),
+    filamentCost:qty*num(p.grams)/1000*kgPriceOf(p), colors:cs.parts.map(c=>({color:c.color, grams:c.grams*qty})), est:cs.est, kind:kind||"tabla"};
+}
+async function logPrint(p, qty, kind){
+  if (!p || !(qty>0)) return;
+  const e = printEntry(p, qty, today(), kind);
+  if (!(await save("prints", null, e))) return;
+  if (state.settings.autoFilament===false) return;
+  // Deduct the used grams from the matching color in filament stock (first spool of that color with grams left).
+  for (const c of e.colors){
+    const same = filamentsOfColor(c.color);
+    const fl = same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
+    const {id,...rest} = fl; await save("filaments", id, {...rest, grams:Math.max(0, Math.round((num(fl.grams)-c.grams)*10)/10)});
+  }
+}
+const kwhPrice = () => num(state.settings.kwhPrice)>0 ? num(state.settings.kwhPrice) : 4;
+const printerWatt = () => num(state.settings.printerWatt)>0 ? num(state.settings.printerWatt) : 180;
+const kwhOf = hours => num(hours)*printerWatt()/1000;
 function viewPrint(){
   const target = num(state.settings.targetStock) || 10;
   const rows = printRows();
@@ -1567,7 +1642,8 @@ const ICONS = {
   ayar:["M4 6h10","M18 6h2","M4 12h4","M12 12h8","M4 18h12","M20 18h0","M16 4v4","M10 10v4","M18 16v4"],
   more:["M5 12h.01","M12 12h.01","M19 12h.01"],
   check:["M20 6L9 17l-5-5"],
-  kopya:["M9 9h11v11H9z","M5 15H4V4h11v1"]
+  kopya:["M9 9h11v11H9z","M5 15H4V4h11v1"],
+  cop:["M3 6h18","M8 6V4h8v2","M19 6l-1 14H6L5 6","M10 11v6","M14 11v6"]
 };
 function icon(name){
   const NS="http://www.w3.org/2000/svg", sv=document.createElementNS(NS,"svg");
@@ -1955,21 +2031,198 @@ function customerNote(c){
 }
 
 // ----- Monthly report -----
+// ----- Reports: sales, filament by color, electricity — by week / month / year -----
+const TRY2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
+const PASTELS = ["#9cc9b8","#b7a9e0","#f2b8a2","#9fc2e6","#e8cf8f","#e6a6c0","#a9d39e","#c7b49a"];
+function colorOf(name){
+  const k = keyOf(name);
+  const fl = filamentsOfColor(name).find(f=>/^#[0-9a-f]{6}$/i.test(str(f.hex)));
+  if (fl) return fl.hex;
+  const c = safeColor(name);
+  if (c && !c.startsWith("var(") && c!=="transparent") return c;
+  let hsh = 0; for (const ch of k) hsh = (hsh*31 + ch.charCodeAt(0)) >>> 0;
+  return PASTELS[hsh % PASTELS.length];
+}
+const fmtG = g => g>=1000 ? NUM.format(g/1000)+" kg" : NUM.format(Math.round(g))+" g";
+function repBuckets(kind, pr){
+  const a = parseYmd(pr.from), t = today();
+  let list;
+  if (kind==="hafta") list = Array.from({length:7},(_,i)=>{ const d=addDays(a,i), k=ymd(d); return {from:k,to:k,label:DAYS[i],title:DAYS[i]+" "+d.getDate()+" "+MONTHS[d.getMonth()]}; });
+  else if (kind==="ay"){ const n = parseYmd(pr.to).getDate(); list = Array.from({length:n},(_,i)=>{ const d=new Date(a.getFullYear(),a.getMonth(),i+1), k=ymd(d); return {from:k,to:k,label:(i===0||((i+1)%10===0 && i+1<n-1)||i===n-1)?String(i+1):"",title:(i+1)+" "+MONTHS[d.getMonth()]}; }); }
+  else { const y = a.getFullYear(); list = Array.from({length:12},(_,i)=>({from:ymd(new Date(y,i,1)), to:ymd(new Date(y,i+1,0)), label:MONTHS[i], title:MONTHS[i]+" "+y})); }
+  for (const b of list) b.cur = t>=b.from && t<=b.to;
+  return list;
+}
+const inRange = (d, r) => str(d)>=r.from && str(d)<=r.to;
+// cols: [{label,title,cur,parts:[{v,color,name}]}]
+function stackChart(cols, fmt){
+  const tots = cols.map(c=>c.parts.reduce((a,x)=>a+x.v,0)), max = Math.max(0,...tots);
+  return h("div",{class:"chart",style:"--n:"+cols.length+";--gap:"+(cols.length>20?"3px":cols.length>8?"6px":"10px")},
+    cols.map((c,i)=>{ const tot = tots[i];
+      const tip = c.title+": "+fmt(tot)+(c.parts.filter(x=>x.v>0).length>1 ? "\n"+c.parts.filter(x=>x.v>0).map(x=>"• "+x.name+": "+fmt(x.v)).join("\n") : "");
+      return h("div",{class:"bcol"+(c.cur?" cur":""),title:tip},
+        h("div",{class:"bwrap"}, h("div",{class:"stack",style:"height:"+(max>0 && tot>0 ? Math.max(2,tot/max*100) : 0).toFixed(1)+"%"},
+          c.parts.filter(x=>x.v>0).map(x=>h("i",{style:"height:"+(x.v/tot*100).toFixed(2)+"%;background:"+x.color})))),
+        h("small",null,c.label)); }));
+}
+function legend(items){ return h("div",{class:"legend"}, items.map(([color,name])=>h("span",null,h("i",{style:"background:"+color}),name))); }
+function periodBar(){
+  const kind = state.repPeriod, off = state.repOffset, pr = periodRange(kind, off);
+  return {pr, kind, off, el: h("div",{class:"rep-bar"},
+    h("div",{class:"seg",role:"group","aria-label":"Rapor türü"}, [["satis","Satış"],["filament","Filament"],["elektrik","Elektrik"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(state.repTab===id),onclick:()=>{ state.repTab=id; render(); }},n))),
+    h("div",{class:"row",style:"gap:10px"},
+      h("div",{class:"seg",role:"group","aria-label":"Dönem"}, [["hafta","Hafta"],["ay","Ay"],["yil","Yıl"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(kind===id),onclick:()=>{ state.repPeriod=id; state.repOffset=0; render(); }},n))),
+      h("div",{class:"pnav"},
+        h("button",{class:"btn small",type:"button","aria-label":"Önceki dönem",onclick:()=>{ state.repOffset--; render(); }},"‹"),
+        h("b",null,pr.label),
+        h("button",{class:"btn small",type:"button","aria-label":"Sonraki dönem",disabled:off>=0,onclick:()=>{ state.repOffset++; render(); }},"›"))))};
+}
+const periodWord = k => k==="hafta" ? "geçen haftaya" : k==="ay" ? "geçen aya" : "geçen yıla";
 function viewReport(){
-  const cur = monthOf(new Date());
-  const keys = Array.from({length:12},(_,i)=>monthOf(new Date(new Date().getFullYear(), new Date().getMonth()-i, 1)));
-  if (!keys.includes(state.repMonth)) state.repMonth = cur;
-  const mk = state.repMonth, pk = prevMonthKey(mk);
-  const label = k => { const [y,m]=k.split("-").map(Number); return new Date(y,m-1,1).toLocaleDateString("tr-TR",{month:"long",year:"numeric"}); };
-  const of = k => state.sales.filter(s=>isLive(s) && str(s.date).startsWith(k));
-  const ms = of(mk), ps = of(pk);
+  const P = periodBar();
+  const actions = state.repTab!=="satis" && !state.readOnly ? h("button",{class:"btn",type:"button",onclick:()=>printForm()},"+ Üretim ekle") : null;
+  const desc = {satis:"Ciro, net kâr, kanallar ve ürünler. İptal edilen siparişler sayılmaz.",
+    filament:"Hangi renkten ne kadar filament kullandınız ve hangi ürünlerde. Üretim kayıtlarından otomatik hesaplanır.",
+    elektrik:"Yazıcı ne kadar çalıştı, ne kadar elektrik harcadı. Ürünlerin baskı süresinden otomatik hesaplanır."}[state.repTab] || "";
+  const body = state.repTab==="filament" ? repFilament(P) : state.repTab==="elektrik" ? repPower(P) : repSales(P);
+  return h("div",null, head("Raporlar", desc, actions), P.el, body);
+}
+function noPrints(){
+  return emptyBox("Bu dönemde üretim kaydı yok",
+    "Baskı planında “1 tabla basıldı”ya ya da üründeki + düğmesine bastıkça üretim buraya kendiliğinden yazılır. Daha önce bastıklarınızı “+ Üretim ekle” ile girebilirsiniz.",
+    !state.readOnly && h("button",{class:"btn primary",type:"button",onclick:()=>printForm()},"+ Üretim ekle"));
+}
+function repFilament(P){
+  const list = state.prints.filter(e=>inRange(e.date, P.pr));
+  const prev = state.prints.filter(e=>inRange(e.date, periodRange(P.kind, P.off-1)));
+  const byColor = new Map(); let totG = 0, cost = 0, units = 0, est = false;
+  for (const e of list){
+    units += num(e.qty); cost += num(e.filamentCost); if (e.est) est = true;
+    for (const c of (e.colors||[])){
+      const k = keyOf(c.color); let r = byColor.get(k);
+      if (!r){ r = {name:normColor(c.color), grams:0, prods:new Map()}; byColor.set(k, r); }
+      const g = num(c.grams); r.grams += g; totG += g;
+      const pm = r.prods.get(e.productId) || {name:e.name, grams:0, qty:0}; pm.grams += g; pm.qty += num(e.qty); r.prods.set(e.productId, pm);
+    }
+  }
+  const prevG = prev.reduce((a,e)=>a+(e.colors||[]).reduce((x,c)=>x+num(c.grams),0),0);
+  const colors = [...byColor.values()].sort((a,b)=>b.grams-a.grams);
+  if (!list.length) return h("div",null, noPrints(), printLog(P));
+  const buckets = repBuckets(P.kind, P.pr);
+  const cols = buckets.map(b=>{ const m = new Map();
+    for (const e of list) if (inRange(e.date,b)) for (const c of (e.colors||[])){ const k=keyOf(c.color); m.set(k,(m.get(k)||0)+num(c.grams)); }
+    return {...b, parts:colors.map(c=>({v:m.get(keyOf(c.name))||0, color:colorOf(c.name), name:c.name}))}; });
+  const top = colors[0];
+  const stockOf = name => filamentsOfColor(name).reduce((a,f)=>a+num(f.grams),0);
+  return h("div",null,
+    h("div",{class:"kpis"},
+      kpi("Kullanılan filament", fmtG(totG), h("span",null,deltaEl(totG,prevG)||"", deltaEl(totG,prevG)?" "+periodWord(P.kind)+" göre":units+" adet üretim")),
+      kpi("Filament gideri", TRY.format(cost), "ürünlerin ₺/kg fiyatıyla"),
+      kpi("En çok kullanılan", top ? h("span",{style:"display:inline-flex;align-items:center;gap:8px"},h("span",{class:"sw",style:"width:18px;height:18px;background:"+colorOf(top.name)}),top.name) : "—", top ? fmtG(top.grams)+" · %"+NUM.format(top.grams/Math.max(1,totG)*100) : ""),
+      kpi("Üretilen", units+" adet", list.length+" üretim kaydı")),
+    est && h("div",{class:"note-soft"},"Bazı ürünlerde renk gramı girilmemiş; o ürünlerin toplam gramı renklere eşit bölündü (tahmini). Daha doğru rapor için ürünü düzenleyip “Renklere göre filament” bölümünü doldurun."),
+    h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"}, h("h3",null,"Renklere göre kullanım"), h("span",{class:"muted small"},P.pr.label)),
+      stackChart(cols, fmtG), h("div",{style:"margin-top:10px"}, legend(colors.map(c=>[colorOf(c.name), c.name])))),
+    h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"}, h("h3",null,"Renk detayları"), h("span",{class:"muted small"},"hangi ürünlerde, ne kadar")),
+      h("div",{class:"table-wrap"}, h("table",{class:"ctable"},
+        h("thead",null,h("tr",null,h("th",null,"Renk"),h("th",{class:"num"},"Kullanılan"),h("th",null,"Ürünler"),h("th",{class:"num"},"Stokta"))),
+        h("tbody",null, colors.map(c=>{ const st = stockOf(c.name);
+          return h("tr",null,
+            h("td",null, h("div",{style:"display:flex;align-items:center;gap:8px"}, h("span",{class:"sw",style:"background:"+colorOf(c.name)}), h("b",null,c.name)),
+              h("div",{class:"share"}, h("i",{style:"width:"+(c.grams/Math.max(1,totG)*100).toFixed(1)+"%;background:"+colorOf(c.name)}))),
+            h("td",{class:"num mono"}, fmtG(c.grams)),
+            h("td",{class:"prods"}, [...c.prods.values()].sort((a,b)=>b.grams-a.grams).map(x=>x.name+" ("+x.qty+" adet · "+fmtG(x.grams)+")").join(", ")),
+            h("td",{class:"num mono",style:st>0 && st<num(state.settings.filamentLow||200) ? "color:var(--warn)" : null}, st>0 ? fmtG(st) : "—")); }))))),
+    printLog(P));
+}
+function repPower(P){
+  const list = state.prints.filter(e=>inRange(e.date, P.pr));
+  const prev = state.prints.filter(e=>inRange(e.date, periodRange(P.kind, P.off-1)));
+  const totH = list.reduce((a,e)=>a+num(e.hours),0), prevH = prev.reduce((a,e)=>a+num(e.hours),0);
+  const kwh = kwhOf(totH), money = kwh*kwhPrice();
+  const settingsLine = h("div",{class:"note-soft",style:"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"},
+    h("span",null,"Hesap: yazıcı ",h("b",null,NUM.format(printerWatt())+" W")," · elektrik ",h("b",null,TRY2.format(kwhPrice())+" / kWh")),
+    h("button",{class:"btn small",type:"button",onclick:settingsForm},"Değiştir"));
+  if (!list.length) return h("div",null, settingsLine, noPrints(), printLog(P));
+  const startD = parseYmd(P.pr.from), endD = parseYmd(P.pr.to) < new Date() ? parseYmd(P.pr.to) : new Date();
+  const days = Math.max(1, Math.round((endD - startD)/86400000)+1);
+  const buckets = repBuckets(P.kind, P.pr);
+  const cols = buckets.map(b=>({...b, parts:[{v:list.filter(e=>inRange(e.date,b)).reduce((a,e)=>a+num(e.hours),0), color:"var(--accent)", name:"Çalışma"}]}));
+  const byProd = new Map();
+  for (const e of list){ const r = byProd.get(e.productId) || {name:e.name, hours:0, qty:0}; r.hours += num(e.hours); r.qty += num(e.qty); byProd.set(e.productId, r); }
+  const prods = [...byProd.values()].sort((a,b)=>b.hours-a.hours);
+  const fmtHk = x => fmtHours(x)+" · "+NUM.format(kwhOf(x))+" kWh · "+TRY2.format(kwhOf(x)*kwhPrice());
+  return h("div",null,
+    settingsLine,
+    h("div",{class:"kpis"},
+      kpi("Makine çalışma süresi", fmtHours(totH), h("span",null,deltaEl(totH,prevH)||"", deltaEl(totH,prevH)?" "+periodWord(P.kind)+" göre":"günde ort. "+fmtHours(totH/days))),
+      kpi("Elektrik tüketimi", NUM.format(kwh)+" kWh", "günde ort. "+NUM.format(kwh/days)+" kWh"),
+      kpi("Elektrik gideri", TRY2.format(money), "adet başına "+TRY2.format(money/Math.max(1,list.reduce((a,e)=>a+num(e.qty),0)))),
+      kpi("Doluluk", "%"+NUM.format(Math.min(100,totH/(days*24)*100)), "zamanın ne kadarında baskı yapıldı")),
+    h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"}, h("h3",null,"Çalışma saatleri"), h("span",{class:"muted small"},P.pr.label)),
+      stackChart(cols, fmtHk)),
+    h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"}, h("h3",null,"Ürünlere göre"), h("span",{class:"muted small"},"makine süresi ve elektrik")),
+      h("div",{class:"table-wrap"}, h("table",null,
+        h("thead",null,h("tr",null,h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Süre"),h("th",{class:"num"},"kWh"),h("th",{class:"num"},"Elektrik"))),
+        h("tbody",null, prods.map(r=>h("tr",null, h("td",null,r.name), h("td",{class:"num mono"},r.qty), h("td",{class:"num mono"},fmtHours(r.hours)),
+          h("td",{class:"num mono"},NUM.format(kwhOf(r.hours))), h("td",{class:"num mono"},TRY2.format(kwhOf(r.hours)*kwhPrice())))))))),
+    printLog(P));
+}
+function printLog(P){
+  const list = state.prints.filter(e=>inRange(e.date, P.pr)).sort((a,b)=>str(b.date).localeCompare(str(a.date)) || num(b.at)-num(a.at));
+  if (!list.length) return null;
+  return h("details",{class:"panel",style:"margin-bottom:16px"},
+    h("summary",{style:"cursor:pointer;font-weight:700"},"Üretim kayıtları ("+list.length+")"),
+    h("div",{class:"table-wrap",style:"margin-top:10px"}, h("table",null,
+      h("thead",null,h("tr",null,h("th",null,"Tarih"),h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Filament"),h("th",{class:"num"},"Süre"),h("th",null,""))),
+      h("tbody",null, list.map(e=>h("tr",null, h("td",null,fmtDate(e.date)), h("td",null,e.name, e.kind==="elle" && h("span",{class:"pill",style:"margin-left:6px"},"elle")),
+        h("td",{class:"num mono"},num(e.qty)), h("td",{class:"num mono"},fmtG(num(e.grams))), h("td",{class:"num mono"},fmtHours(e.hours)),
+        h("td",{class:"num"}, !state.readOnly && h("button",{class:"btn small ghost",type:"button","aria-label":"Üretim kaydını sil",onclick:()=>confirmDelete("Bu üretim kaydı silinsin mi? Ürün stoğu değişmez.",()=>remove("prints",e.id))},"Sil"))))))));
+}
+function printForm(){
+  const prods = activeProducts();
+  if (!prods.length){ toast("Önce bir ürün ekleyin"); return; }
+  const f = {
+    prod: h("select",{class:"i",id:"prProd"}, prods.map(p=>h("option",{value:p.id},p.name))),
+    qty: inp("prQty", prods[0].perPlate||1, {type:"number",min:"1",step:"1",inputmode:"numeric"}),
+    date: inp("prDate", today(), {type:"date"}),
+    stock: h("input",{type:"checkbox",id:"prStock"})
+  };
+  const info = h("p",{class:"muted small full",style:"margin:0"});
+  const upd = () => { const p = productById(f.prod.value), q = Math.max(0,Math.round(num(f.qty.value)));
+    if (!p) return; const e = printEntry(p, q, f.date.value, "elle");
+    info.textContent = q+" adet: "+fmtG(e.grams)+" filament ("+(e.colors.map(c=>c.color+" "+fmtG(c.grams)).join(", ")||"renk yok")+"), "+fmtHours(e.hours)+" baskı"+(e.est?" · renkler tahmini":""); };
+  f.prod.addEventListener("change",()=>{ const p=productById(f.prod.value); if (p && p.perPlate) f.qty.value = p.perPlate; upd(); });
+  f.qty.addEventListener("input",upd); f.date.addEventListener("input",upd); upd();
+  const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
+      const p = productById(f.prod.value), q = Math.max(0,Math.round(num(f.qty.value)));
+      if (!p || !q){ f.qty.focus(); return; }
+      if (!(await save("prints", null, printEntry(p, q, f.date.value||today(), "elle")))) return;
+      if (f.stock.checked){ const {id,...rest} = p; await save("products", id, {...rest, stock:num(p.stock)+q, produced:producedOf(p)+q}); }
+      closeSheet(); toast("Üretim kaydedildi"); }},
+    field("Ürün",f.prod,true), field("Adet",f.qty), field("Tarih",f.date), info,
+    h("label",{class:"check full",for:"prStock"}, f.stock, "Bu adetleri stoğa da ekle"),
+    h("p",{class:"muted small full",style:"margin:0"},"Geçmişte bastığınız ve zaten stokta olan ürünler için kutuyu boş bırakın; sadece filament ve elektrik raporuna eklenir."),
+    h("button",{type:"submit",hidden:true}));
+  openSheet("Üretim ekle", form, h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"), h("button",{class:"btn primary",type:"button",onclick:()=>form.requestSubmit()},"Kaydet")));
+}
+function repSales(P){
+  const prevPr = periodRange(P.kind, P.off-1);
+  const of = r => state.sales.filter(s=>isLive(s) && inRange(s.date, r));
+  const ms = of(P.pr), ps = of(prevPr);
   const sum = (arr,f) => arr.reduce((a,s)=>a+f(s),0);
   const rev = sum(ms,saleGross), net = sum(ms,saleNet), fee = sum(ms,saleFee), units = sum(ms,s=>num(s.qty));
   const pRev = sum(ps,saleGross), pNet = sum(ps,saleNet);
-  const basket = ms.length ? rev/ms.length : 0, pBasket = ps.length ? pRev/ps.length : 0;
-  const six = Array.from({length:6},(_,i)=>{ const [y,m]=mk.split("-").map(Number); return monthOf(new Date(y,m-1-(5-i),1)); });
-  const sixData = six.map(k=>{ const a=of(k); return {k, rev:sum(a,saleGross), net:sum(a,saleNet)}; });
-  const maxR = Math.max(1,...sixData.map(x=>Math.max(x.rev,x.net)));
+  const basket = ms.length ? rev/ms.length : 0;
+  const pr = state.prints.filter(e=>inRange(e.date, P.pr));
+  const prodCost = pr.reduce((a,e)=>a+num(e.filamentCost),0) + kwhOf(pr.reduce((a,e)=>a+num(e.hours),0))*kwhPrice();
+  const buys = state.filamentBuys.filter(b=>inRange(b.date, P.pr)), buyTot = buys.reduce((a,b)=>a+buyTotal(b),0);
+  const cols = repBuckets(P.kind, P.pr).map(b=>{ const a = ms.filter(s=>inRange(s.date,b)); const r = sum(a,saleGross), n = Math.max(0,sum(a,saleNet));
+    return {...b, parts:[{v:n, color:"var(--accent)", name:"Net kâr"}, {v:Math.max(0,r-n), color:"color-mix(in srgb,var(--accent) 28%,var(--surface-2))", name:"Maliyet ve kesinti"}]}; });
   const byProd = {};
   for (const s of ms){ const k = s.productId || s.productName || "?"; const p = productById(s.productId);
     const r = byProd[k] || (byProd[k] = {name:p?p.name:(s.productName||"?"), p, units:0, rev:0, net:0});
@@ -1977,34 +2230,41 @@ function viewReport(){
   const prods = Object.values(byProd).sort((a,b)=>b.net-a.net);
   const byCh = PLATFORMS.map(p=>{ const a=ms.filter(s=>s.platform===p.id); return {p, n:sum(a,s=>num(s.qty)), rev:sum(a,saleGross), net:sum(a,saleNet)}; }).filter(x=>x.n>0).sort((a,b)=>b.net-a.net);
   const maxC = Math.max(1,...byCh.map(x=>x.rev));
-  const monthSel = h("select",{class:"i",style:"width:auto",onchange:e=>{ state.repMonth=e.target.value; render(); }}, keys.map(k=>h("option",{value:k},label(k).charAt(0).toUpperCase()+label(k).slice(1))));
-  monthSel.value = mk;
   const star = prods[0];
+  const el = ms.filter(s=>s.platform==="elden").reduce((a,s)=>a+num(s.qty),0), on = units-el;
+  const pw = periodWord(P.kind);
   return h("div",null,
-    head("Aylık rapor","Seçtiğiniz ayın cirosu, net kârı, en çok kazandıran ürün ve kanalları. İptal edilen siparişler sayılmaz.", monthSel),
     h("div",{class:"kpis"},
-      kpi("Ciro", TRY.format(rev), h("span",null,deltaEl(rev,pRev)||"", deltaEl(rev,pRev)?" önceki aya göre":ms.length+" sipariş")),
-      kpi("Net kâr", TRY.format(net), h("span",null,deltaEl(net,pNet)||"", deltaEl(net,pNet)?" önceki aya göre":"kesinti: "+TRY.format(fee))),
-      kpi("Sipariş / adet", ms.length+" / "+units, "platform kesintisi "+TRY.format(fee)),
-      kpi("Ortalama sepet", TRY.format(basket), h("span",null,deltaEl(basket,pBasket)||"", deltaEl(basket,pBasket)?" önceki aya göre":"sipariş başına")),
-      (()=>{ const bs = state.filamentBuys.filter(b=>str(b.date).startsWith(mk)); const tot = bs.reduce((a,b)=>a+buyTotal(b),0); return kpi("Filament alımı", TRY.format(tot), bs.reduce((a,b)=>a+num(b.qty),0)+" makara · stok yatırımı"); })()),
-    (()=>{ const el=ms.filter(s=>s.platform==="elden").reduce((a,s)=>a+num(s.qty),0), on=units-el;
-      return h("section",{class:"panel",style:"margin-bottom:16px"},
-        h("div",{class:"sec-head"},h("h3",null,"Elden ve internet · bu ay"),h("span",{class:"muted small"},units+" adet")),
-        units ? h("div",{class:"bar-track",style:"height:14px;display:flex"},
-          h("div",{class:"bar-fill",style:"border-radius:0;width:"+(el/units*100).toFixed(1)+"%;background:var(--p-elden)"}),
-          h("div",{class:"bar-fill",style:"border-radius:0;width:"+(on/units*100).toFixed(1)+"%;background:var(--accent)"})) : null,
-        h("div",{class:"legend",style:"margin-top:8px"},
-          h("span",null,h("i",{style:"background:var(--p-elden)"}),"Elden "+el+" adet · "+TRY.format(ms.filter(s=>s.platform==="elden").reduce((a,s)=>a+saleGross(s),0))),
-          h("span",null,h("i",{style:"background:var(--accent)"}),"İnternet "+on+" adet · "+TRY.format(ms.filter(s=>s.platform!=="elden").reduce((a,s)=>a+saleGross(s),0))))); })(),
+      kpi("Ciro", TRY.format(rev), h("span",null,deltaEl(rev,pRev)||"", deltaEl(rev,pRev)?" "+pw+" göre":ms.length+" sipariş")),
+      kpi("Net kâr", TRY.format(net), h("span",null,deltaEl(net,pNet)||"", deltaEl(net,pNet)?" "+pw+" göre":"kesinti: "+TRY.format(fee))),
+      kpi("Sipariş / adet", ms.length+" / "+units, "ortalama sepet "+TRY.format(basket)),
+      kpi("Üretim gideri", TRY.format(prodCost), "filament + elektrik"),
+      kpi("Filament alımı", TRY.format(buyTot), buys.reduce((a,b)=>a+num(b.qty),0)+" makara · stok yatırımı")),
+    h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"}, h("h3",null,"Ciro ve net kâr"), legend([["var(--accent)","Net kâr"],["color-mix(in srgb,var(--accent) 28%,var(--surface-2))","Maliyet ve kesinti"]])),
+      stackChart(cols, v=>TRY.format(v))),
+    units>0 && h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"},h("h3",null,"Elden ve internet"),h("span",{class:"muted small"},units+" adet")),
+      h("div",{class:"bar-track",style:"height:14px;display:flex"},
+        h("div",{class:"bar-fill",style:"border-radius:0;width:"+(el/units*100).toFixed(1)+"%;background:var(--p-elden)"}),
+        h("div",{class:"bar-fill",style:"border-radius:0;width:"+(on/units*100).toFixed(1)+"%;background:var(--accent)"})),
+      h("div",{class:"legend",style:"margin-top:8px"},
+        h("span",null,h("i",{style:"background:var(--p-elden)"}),"Elden "+el+" adet · "+TRY.format(ms.filter(s=>s.platform==="elden").reduce((a,s)=>a+saleGross(s),0))),
+        h("span",null,h("i",{style:"background:var(--accent)"}),"İnternet "+on+" adet · "+TRY.format(ms.filter(s=>s.platform!=="elden").reduce((a,s)=>a+saleGross(s),0))))),
     star && h("section",{class:"panel",style:"margin-bottom:16px"},
       h("div",{class:"star"}, prodImg(star.p,"pthumb") || h("div",{class:"tic",style:"width:42px;height:42px;border-radius:10px;display:grid;place-items:center;background:var(--amber-soft);color:var(--amber)"},"★"),
-        h("div",null, h("div",{class:"muted small"},"Ayın yıldızı"), h("b",{style:"font-size:1.05rem"},star.name), h("div",{class:"small"},star.units+" adet · net "+TRY.format(star.net))))),
-    h("section",{class:"panel",style:"margin-bottom:16px"},
-      h("div",{class:"sec-head"}, h("h3",null,"Son 6 ay"), h("div",{class:"legend"}, h("span",null,h("i",{style:"background:var(--line)"}),"Ciro"), h("span",null,h("i",{style:"background:var(--accent)"}),"Net kâr"))),
-      h("div",{class:"mchart",style:"--n:6"}, sixData.map(x=>h("div",{class:"mcol"+(x.k===mk?" cur":""),title:label(x.k)+": ciro "+TRY.format(x.rev)+", net "+TRY.format(x.net)},
-        h("div",{class:"mbars"}, h("i",{style:"height:"+(x.rev/maxR*100).toFixed(1)+"%"}), h("i",{class:"n",style:"height:"+(Math.max(0,x.net)/maxR*100).toFixed(1)+"%"})),
-        h("small",null,MONTHS[Number(x.k.slice(5))-1]))))),
+        h("div",null, h("div",{class:"muted small"},"Dönemin yıldızı"), h("b",{style:"font-size:1.05rem"},star.name), h("div",{class:"small"},star.units+" adet · net "+TRY.format(star.net))))),
+    h("div",{class:"grid-2",style:"margin-bottom:16px"},
+      h("section",{class:"panel"}, h("h3",null,"Ürünlere göre"),
+        prods.length ? h("div",{class:"table-wrap"}, h("table",null,
+          h("thead",null,h("tr",null,h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Ciro"),h("th",{class:"num"},"Net"))),
+          h("tbody",null, prods.map(r=>h("tr",null, h("td",null,r.name), h("td",{class:"num mono"},r.units), h("td",{class:"num mono"},TRY.format(r.rev)), h("td",{class:"num mono",style:"color:"+(r.net>0?"var(--good)":"var(--bad)")},TRY.format(r.net))))))) :
+          h("p",{class:"muted",style:"margin:0"},"Bu dönemde satış yok.")),
+      h("section",{class:"panel"}, h("h3",null,"Kanallara göre"),
+        byCh.length ? h("div",{class:"bars"}, byCh.map(x=>h("div",{class:"bar-row"},
+          platLabel(x.p.id), h("div",{class:"bar-track"},h("div",{class:"bar-fill",style:"width:"+(x.rev/maxC*100).toFixed(1)+"%;background:var(--p-"+x.p.id+")"})),
+          h("span",{class:"mono",title:"ciro "+TRY.format(x.rev)},"net "+TRY.format(x.net))))) :
+          h("p",{class:"muted",style:"margin:0"},"Bu dönemde satış yok."))),
     h("section",{class:"panel",style:"margin-bottom:16px"},
       h("div",{class:"sec-head"},h("h3",null,"Ürün özeti · tüm zamanlar"),h("span",{class:"muted small"},"üretim, satış ve stok")),
       h("div",{class:"table-wrap"}, h("table",null,
@@ -2012,18 +2272,54 @@ function viewReport(){
         h("tbody",null, [...state.products].sort((a,b)=>(a.archived?1:0)-(b.archived?1:0) || soldStats(b).sold-soldStats(a).sold).map(p=>{ const st=soldStats(p); return h("tr",null,
           h("td",null,h("div",{class:"row",style:"flex-wrap:nowrap;gap:10px"},prodImg(p,"pthumb"),h("span",null,p.name, p.archived && h("span",{class:"pill",style:"margin-left:6px"},"kaldırıldı")))),
           h("td",{class:"num mono"},producedOf(p)), h("td",{class:"num mono"},st.sold), h("td",{class:"num mono"},st.elden), h("td",{class:"num mono"},st.online),
-          h("td",{class:"num mono",style:num(p.stock)<0?"color:var(--bad)":null},num(p.stock))); }))))),
-    h("div",{class:"grid-2"},
-      h("section",{class:"panel"}, h("h3",null,"Ürünlere göre · bu ay"),
-        prods.length ? h("div",{class:"table-wrap"}, h("table",null,
-          h("thead",null,h("tr",null,h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Ciro"),h("th",{class:"num"},"Net"))),
-          h("tbody",null, prods.map(r=>h("tr",null, h("td",null,r.name), h("td",{class:"num mono"},r.units), h("td",{class:"num mono"},TRY.format(r.rev)), h("td",{class:"num mono",style:"color:"+(r.net>0?"var(--good)":"var(--bad)")},TRY.format(r.net))))))) :
-          h("p",{class:"muted",style:"margin:0"},"Bu ay satış yok.")),
-      h("section",{class:"panel"}, h("h3",null,"Kanallara göre"),
-        byCh.length ? h("div",{class:"bars"}, byCh.map(x=>h("div",{class:"bar-row"},
-          platLabel(x.p.id), h("div",{class:"bar-track"},h("div",{class:"bar-fill",style:"width:"+(x.rev/maxC*100).toFixed(1)+"%;background:var(--p-"+x.p.id+")"})),
-          h("span",{class:"mono",title:"ciro "+TRY.format(x.rev)},"net "+TRY.format(x.net))))) :
-          h("p",{class:"muted",style:"margin:0"},"Bu ay satış yok."))));
+          h("td",{class:"num mono",style:num(p.stock)<0?"color:var(--bad)":null},num(p.stock))); }))))));
+}
+
+// ----- Recycle bin -----
+const TRASH_TYPES = {sales:"Sipariş", products:"Ürün", ideas:"Fikir", filaments:"Makara", filamentBuys:"Filament alımı", customers:"Müşteri notu", prints:"Üretim kaydı", posts:"Gönderi"};
+const TRASH_DAYS = 30;
+function trashTitle(t){
+  const d = t.data || {};
+  if (t.col==="sales"){ const p = productById(d.productId); return (p ? p.name : (d.productName||"Sipariş"))+" × "+num(d.qty)+(d.customer ? " · "+d.customer : ""); }
+  if (t.col==="filamentBuys") return [d.brand, d.color].filter(Boolean).join(" ")+" · "+num(d.qty)+" makara";
+  if (t.col==="prints") return str(d.name)+" × "+num(d.qty)+" ("+fmtDate(d.date)+")";
+  return str(d.name || d.title || d.customer || d.caption).slice(0,80) || "Kayıt";
+}
+async function restoreTrash(t){
+  let id = t.docId;
+  if (!id || (state[t.col]||[]).some(x=>x.id===id)) id = String(t.docId||"kayit")+"-geri-"+Date.now().toString(36);
+  if (!(await save(t.col, id, t.data))) return;
+  if (t.col==="sales" && t.meta && num(t.meta.restock)>0) await adjustStock(t.meta.productId, -num(t.meta.restock));
+  await hardRemove("trash", t.id);
+  toast("Geri getirildi: "+trashTitle(t));
+}
+let trashPurged = false;
+function purgeTrash(){
+  if (trashPurged || state.mode!=="db" || !state.loaded.trash || state.readOnly) return;
+  trashPurged = true;
+  const limit = Date.now() - TRASH_DAYS*86400000;
+  for (const t of state.trash) if (num(t.deletedAt) < limit) hardRemove("trash", t.id);
+}
+function viewTrash(){
+  const list = [...state.trash].filter(t=>TRASH_TYPES[t.col]).sort((a,b)=>num(b.deletedAt)-num(a.deletedAt));
+  const daysLeft = t => Math.max(0, TRASH_DAYS - Math.floor((Date.now()-num(t.deletedAt))/86400000));
+  const whenTxt = t => { const d = new Date(num(t.deletedAt)); return d.getDate()+" "+MONTHS[d.getMonth()]+" "+pad(d.getHours())+":"+pad(d.getMinutes()); };
+  return h("div",null,
+    head("Geri dönüşüm kutusu","Sildiğiniz kayıtlar "+TRASH_DAYS+" gün burada durur. Yanlışlıkla sildiğinizi tek dokunuşla geri getirin.",
+      list.length>0 && !state.readOnly && h("button",{class:"btn ghost danger",type:"button",onclick:()=>openSheet("Kutuyu boşalt",
+        h("p",{style:"margin:0"},list.length+" kayıt kalıcı olarak silinecek. Bu işlem geri alınamaz."),
+        h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
+          h("button",{class:"btn primary",type:"button",style:"background:var(--bad);border-color:var(--bad)",onclick:async()=>{ closeSheet(); for (const t of list) await hardRemove("trash", t.id); toast("Kutu boşaltıldı"); }},"Kalıcı sil")))},"Kutuyu boşalt")),
+    list.length ? h("section",{class:"panel"}, list.map(t=>h("div",{class:"trash-row"},
+        h("span",{class:"tag"},TRASH_TYPES[t.col]),
+        h("div",{style:"min-width:0"}, h("b",{style:"display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},trashTitle(t)),
+          h("span",{class:"muted small"},"Silindi: "+whenTxt(t)+(t.by ? " · "+memberName(t.by) : "")+" · "+daysLeft(t)+" gün sonra kalıcı silinir"+(t.meta && num(t.meta.restock)>0 ? " · "+num(t.meta.restock)+" adet stoğa dönmüştü" : ""))),
+        !state.readOnly && h("div",{class:"acts"},
+          h("button",{class:"btn small primary",type:"button",onclick:()=>restoreTrash(t)},"Geri getir"),
+          h("button",{class:"btn small ghost",type:"button",onclick:()=>openSheet("Kalıcı sil", h("p",{style:"margin:0"},"“"+trashTitle(t)+"” kalıcı olarak silinsin mi? Bu işlem geri alınamaz."),
+            h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
+              h("button",{class:"btn primary",type:"button",style:"background:var(--bad);border-color:var(--bad)",onclick:async()=>{ closeSheet(); if (await hardRemove("trash", t.id)) toast("Kalıcı olarak silindi"); }},"Kalıcı sil")))},"Kalıcı sil"))))) :
+      emptyBox("Kutu boş","Sildiğiniz siparişler, ürünler, fikirler ve diğer kayıtlar burada "+TRASH_DAYS+" gün saklanır."));
 }
 
 // ----- Metricool: the panel sends a post only when the viewer presses Paylaş (or keeps it as a Metricool draft) -----
@@ -2219,9 +2515,9 @@ function field(label, input, full){ return h("label",{class:"f"+(full?" full":""
 function inp(id, value, attrs){ return h("input",{class:"i",id,value:value==null?"":String(value),...(attrs||{})}); }
 function sel(id, options, value){ const s=h("select",{class:"i",id}, options.map(o=>typeof o==="string"?h("option",{value:o},o):h("option",{value:o.id},o.name))); if (value!=null && value!=="") s.value=value; return s; }
 function confirmDelete(msg, fn){
-  openSheet("Silme onayı", h("p",{style:"margin:0"},msg+" Bu işlem geri alınamaz."),
+  openSheet("Silme onayı", h("div",{style:"display:grid;gap:8px"}, h("p",{style:"margin:0"},msg), h("p",{class:"muted small",style:"margin:0"},"Silinen kayıt 30 gün boyunca Geri dönüşüm kutusunda durur; oradan geri getirebilirsiniz.")),
     h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
-      h("button",{class:"btn primary",type:"button",style:"background:var(--bad);border-color:var(--bad)",onclick:async()=>{ closeSheet(); if (await fn()) toast("Silindi"); }},"Sil")));
+      h("button",{class:"btn primary",type:"button",style:"background:var(--bad);border-color:var(--bad)",onclick:async()=>{ closeSheet(); if (await fn()) toast("Geri dönüşüm kutusuna taşındı"); }},"Sil")));
 }
 
 let assets = null;
@@ -2255,6 +2551,26 @@ function productForm(p, preset){
     note: h("textarea",{class:"i",id:"pNote",placeholder:"Ölçü, kişiselleştirme seçenekleri, baskı ayarı…"})
   };
   f.note.value = str(d.note);
+  // Grams per filament color (1 unit) — feeds the color report.
+  const cgRows = [];
+  const cgWrap = h("div",{style:"display:grid;gap:6px"}), cgSum = h("span",{class:"cg-sum"});
+  const updCg = () => { const t = cgRows.reduce((a,r)=>a+num(r.g.value),0), tot = num(f.grams.value);
+    cgSum.textContent = t>0 ? "Renklerin toplamı "+NUM.format(t)+" g"+(tot>0 ? " · ürün "+NUM.format(tot)+" g"+(Math.abs(t-tot)>0.5?" (farklı)":" ✓") : "") : "Boş bırakırsanız toplam gram renklere eşit bölünür (tahmini)."; };
+  const addCg = (color, grams) => {
+    const c = h("input",{class:"i",value:str(color),placeholder:"Renk, ör. Kırmızı","aria-label":"Renk"});
+    const g = h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
+    const dot = h("span",{class:"sw",style:"background:"+safeColor(color)});
+    const row = h("div",{class:"cg-row"}, dot, c, g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕"));
+    const r = {c, g, row};
+    c.addEventListener("input",()=>{ dot.style.background = safeColor(c.value); }); g.addEventListener("input",updCg);
+    cgRows.push(r); cgWrap.append(row); updCg();
+  };
+  (Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams : colorNames(d).map(n=>({color:n, grams:""}))).forEach(x=>addCg(normColor(x.color), x.grams));
+  f.grams.addEventListener("input",updCg);
+  const cgBox = h("div",{class:"full tgt-box"}, h("div",{class:"row",style:"justify-content:space-between"}, h("b",null,"Renklere göre filament (1 adet)"),
+      h("button",{class:"btn small",type:"button",onclick:()=>addCg("","")},"+ Renk")),
+    h("p",{class:"muted small",style:"margin:0"},"Dilimleyicide her rengin gramını görürsünüz (tam tablayı adede bölün). Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir."),
+    cgWrap, cgSum);
   let photo = imgSrc(d), busy = false;
   const fileIn = h("input",{type:"file",accept:"image/*",id:"pPhoto",style:"display:none"});
   const prev = h("div",{class:"ph"});
@@ -2302,13 +2618,16 @@ function productForm(p, preset){
       const body = {...prev, name:f.name.value.trim(),category:f.category.value,material:f.material.value,color:f.color.value.trim(),
         grams:num(f.grams.value),hours:num(f.hours.value),extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:num(f.priceEtsy.value),priceDolap:num(f.priceDolap.value),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
         createdAt:d.createdAt||Date.now()};
+      const cg = cgRows.map(r=>({color:r.c.value.trim(), grams:num(r.g.value)})).filter(x=>x.color && x.grams>0);
+      if (cg.length) body.colorGrams = cg; else delete body.colorGrams;
+      if (!body.color && cg.length) body.color = cg.map(x=>x.color).join(", ");
       if (imgSrc({image:photo})) body.image = photo; else delete body.image;
       if (await save("products", p&&p.id, body)){ closeSheet(); toast(p?"Ürün güncellendi":"Ürün eklendi"); } }},
     photoBox, field("Ürün adı",f.name,true), field("Kategori",f.category), field("Malzeme",f.material),
     field("Renk",f.color), field("Stok (adet)",f.stock),
     field("Bugüne kadar üretilen (adet)",f.produced), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Baskı planında “1 tabla basıldı” ve stoktaki + düğmesi bu sayıyı kendiliğinden artırır."),
     field("Tablaya sığan adet",f.perPlate), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Tam tablanın gramını ve süresini bu sayıya bölüp aşağıya 1 adet için girin."),
-    field("Filament (gram, 1 adet)",f.grams), field("Baskı süresi (saat, 1 adet)",f.hours),
+    field("Filament (gram, 1 adet)",f.grams), field("Baskı süresi (saat, 1 adet)",f.hours), cgBox,
     field("Filament fiyatı (₺ / kg) · bu ürün için",f.kg),
     (()=>{ const priced = state.filaments.filter(x=>spoolKg(x)>0);
       const wrap = h("div",{style:"display:grid;gap:6px;align-content:end"});
@@ -2474,7 +2793,10 @@ function settingsForm(){
     target: inp("stTarget", s.targetStock==null?10:s.targetStock, {type:"number",min:"0",step:"1",inputmode:"numeric"}),
     deadline: inp("stDeadline", s.deadline||"", {type:"date"}),
     auto: h("input",{type:"checkbox",id:"stAuto",checked:s.autoBackup!==false}),
-    low: inp("stLow", s.filamentLow==null?200:s.filamentLow, {type:"number",min:"0",step:"1",inputmode:"numeric"})
+    low: inp("stLow", s.filamentLow==null?200:s.filamentLow, {type:"number",min:"0",step:"1",inputmode:"numeric"}),
+    watt: inp("stWatt", printerWatt(), {type:"number",min:"1",step:"any",inputmode:"decimal"}),
+    kwh: inp("stKwh", kwhPrice(), {type:"number",min:"0",step:"any",inputmode:"decimal"}),
+    autoFil: h("input",{type:"checkbox",id:"stAutoFil",checked:s.autoFilament!==false})
   };
   const fe = {};
   const feeBlocks = FEE_CHANNELS.map(c=>{ const r=feeRule(c.id);
@@ -2494,12 +2816,16 @@ function settingsForm(){
   });
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       const fees = {}; for (const c of FEE_CHANNELS){ const x=fe[c.id]; fees[c.id]={pct:num(x.pct.value),fixed:num(x.fixed.value),flatBelow:num(x.flatBelow.value),flatFee:num(x.flatFee.value),vat:x.vat.checked}; }
-      if (await saveSettings({shopName:f.shop.value.trim()||"Katman Stüdyo", filamentKg:num(f.kg.value), filamentPriceMode:f.avg.checked?"avg":"fixed", hourCost:num(f.hr.value), targetStock:Math.max(0,Math.round(num(f.target.value))), deadline:f.deadline.value, filamentLow:Math.max(0,Math.round(num(f.low.value))), autoBackup:f.auto.checked, fees})){ closeSheet(); toast("Ayarlar kaydedildi"); } }},
+      if (await saveSettings({shopName:f.shop.value.trim()||"Katman Stüdyo", filamentKg:num(f.kg.value), filamentPriceMode:f.avg.checked?"avg":"fixed", hourCost:num(f.hr.value), targetStock:Math.max(0,Math.round(num(f.target.value))), deadline:f.deadline.value, filamentLow:Math.max(0,Math.round(num(f.low.value))), autoBackup:f.auto.checked, printerWatt:num(f.watt.value)||180, kwhPrice:num(f.kwh.value), autoFilament:f.autoFil.checked, fees})){ closeSheet(); toast("Ayarlar kaydedildi"); } }},
     field("Mağaza adı",f.shop,true),
     field("Varsayılan filament fiyatı (₺ / kg)",f.kg), field("Makine maliyeti (₺ / saat)",f.hr),
     h("label",{class:"check full",for:"stAvg"}, f.avg, avgSpoolKg()>0 ? "Bunun yerine stoktaki makaraların ortalamasını kullan (şu an "+TRY.format(avgSpoolKg())+" / kg)" : "Stoktaki makaraların ortalamasını kullan (önce Filament stoğuna makara fiyatı girin)"),
     h("p",{class:"muted full",style:"margin:0;font-size:.85rem"},"Varsayılan fiyat, kendi filament fiyatı girilmemiş ürünlerde kullanılır. Bir ürüne özel fiyat vermek için ürünü düzenleyin."),
     h("p",{class:"muted full",style:"margin:0;font-size:.85rem"},"Makine maliyeti: elektrik, nozul/tabla aşınması ve bakım için saat başına ayırdığınız tutar. Ürün maliyeti = gram × filament fiyatı + baskı saati × makine maliyeti + ek malzeme."),
+    h("h3",{class:"full",style:"margin-top:6px"},"Üretim ve elektrik"),
+    h("label",{class:"check full",for:"stAutoFil"}, f.autoFil, "Üretimde kullanılan filamenti stoktaki aynı renkli makaradan otomatik düş"),
+    field("Yazıcının ortalama gücü (W)",f.watt), field("Elektrik birim fiyatı (₺ / kWh)",f.kwh),
+    h("p",{class:"muted full",style:"margin:0;font-size:.85rem"},"Elektrik raporu, üretilen ürünlerin baskı süresi × yazıcı gücü ile hesaplanır. Birim fiyatı faturanızdan (vergiler dahil toplam ÷ kWh) bulabilirsiniz. Gücü tam ölçmek için prize takılan bir wattmetre kullanabilirsiniz; PLA baskıda genelde 120–250 W arasıdır."),
     h("h3",{class:"full",style:"margin-top:6px"},"Hesap"),
     h("div",{class:"full tgt-box"},
       h("div",{class:"who"}, h("span",null,"Giriş yapan: ",h("b",null, me ? memberName(me.email)+" ("+me.email+")" : "—")),

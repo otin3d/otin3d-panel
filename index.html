@@ -459,6 +459,11 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 .trash-row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){.trash-row{grid-template-columns:minmax(0,1fr)}.trash-row .acts{justify-content:flex-start}}
 .cg-row{display:grid;grid-template-columns:auto minmax(0,1fr) 84px auto;gap:8px;align-items:center}
+.cg-item{display:grid;gap:3px}
+.cg-pick{display:grid;gap:6px;min-width:0}
+.cg-pick select{min-width:0;text-overflow:ellipsis}
+.cg-info{padding-left:26px;font-size:.78rem}
+@media (max-width:560px){.cg-row{grid-template-columns:auto minmax(0,1fr) auto}.cg-row>input[type=number]{grid-column:2;grid-row:2;width:130px}}
 .cg-sum{font-size:.8rem;color:var(--muted)}
 .i::placeholder{color:var(--muted);opacity:.55}
 .i[readonly]{background:var(--surface-2);color:var(--muted)}
@@ -652,12 +657,16 @@ function colorKg(color){
   const g = bs.reduce((a,b)=>a+buyGrams(b),0);
   return g>0 ? bs.reduce((a,b)=>a+num(b.qty)*num(b.unitPrice),0)/g*1000 : 0;
 }
+const spoolById = id => id ? state.filaments.find(f=>f.id===id) : null;
+const spoolColor = f => normColor(str(f.color).trim() || str(f.name).replace(/\s*(PLA|PETG|ABS|TPU|ASA)\b.*$/i,"").trim() || str(f.name));
+// ₺/kg of one color entry: the chosen spool if it has a price, else by color name.
+const entryKg = c => { const sp = spoolById(c && c.spoolId); return sp && spoolKg(sp)>0 ? spoolKg(sp) : colorKg(c && c.color); };
 const validColors = p => Array.isArray(p && p.colorGrams) ? p.colorGrams.filter(c=>str(c.color).trim() && num(c.grams)>0) : [];
 // Product ₺/kg: its own price if typed; else the gram-weighted price of its colors; else the default.
 function kgPriceOf(p){
   if (p && num(p.filamentKg)>0) return num(p.filamentKg);
   const cs = validColors(p), g = cs.reduce((a,c)=>a+num(c.grams),0);
-  if (g>0) return cs.reduce((a,c)=>a+num(c.grams)*(colorKg(c.color)||defaultKgPrice()),0)/g;
+  if (g>0) return cs.reduce((a,c)=>a+num(c.grams)*(entryKg(c)||defaultKgPrice()),0)/g;
   return defaultKgPrice();
 }
 const kgSource = p => num(p && p.filamentKg)>0 ? " (bu ürüne özel)" : validColors(p).length ? " (renklerin fiyatından)" : " (varsayılan)";
@@ -1515,7 +1524,7 @@ const colorNames = p => str(p && p.color).split(/,|\/|\+|&|\bve\b/i).map(x=>x.tr
 // Grams per color for ONE unit: the colors entered in the product form, else total grams split evenly over the listed colors.
 function colorSplit(p){
   const list = Array.isArray(p && p.colorGrams) ? p.colorGrams.filter(c=>str(c.color).trim() && num(c.grams)>0) : [];
-  if (list.length) return {est:false, parts:list.map(c=>({color:normColor(c.color), grams:num(c.grams)}))};
+  if (list.length) return {est:false, parts:list.map(c=>({color:normColor(c.color), grams:num(c.grams), spoolId:c.spoolId||""}))};
   const g = num(p && p.grams); if (!(g>0)) return {est:true, parts:[]};
   const names = colorNames(p);
   if (!names.length) return {est:true, parts:[{color:"Belirtilmemiş", grams:g}]};
@@ -1524,7 +1533,7 @@ function colorSplit(p){
 function printEntry(p, qty, date, kind){
   const cs = colorSplit(p);
   return {date:date||today(), at:Date.now(), productId:p.id, name:p.name, qty, hours:qty*num(p.hours), grams:qty*num(p.grams),
-    filamentCost:qty*num(p.grams)/1000*kgPriceOf(p), colors:cs.parts.map(c=>({color:c.color, grams:c.grams*qty})), est:cs.est, kind:kind||"tabla"};
+    filamentCost:qty*num(p.grams)/1000*kgPriceOf(p), colors:cs.parts.map(c=>({color:c.color, grams:c.grams*qty, ...(c.spoolId?{spoolId:c.spoolId}:{})})), est:cs.est, kind:kind||"tabla"};
 }
 async function logPrint(p, qty, kind){
   if (!p || !(qty>0)) return;
@@ -1533,8 +1542,8 @@ async function logPrint(p, qty, kind){
   if (state.settings.autoFilament===false) return;
   // Deduct the used grams from the matching color in filament stock (first spool of that color with grams left).
   for (const c of e.colors){
-    const same = filamentsOfColor(c.color);
-    const fl = same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
+    const chosen = spoolById(c.spoolId), same = filamentsOfColor(c.color);
+    const fl = chosen || same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
     const {id,...rest} = fl; await save("filaments", id, {...rest, grams:Math.max(0, Math.round((num(fl.grams)-c.grams)*10)/10)});
   }
 }
@@ -2826,26 +2835,50 @@ function productForm(p, preset){
       ? "Toplam "+NUM.format(r2(t))+" g (renklerden hesaplandı)"+(mode==="plate" && per>0 ? " · 1 adet "+NUM.format(r2(t/per))+" g" : "")
       : "Her rengin yanına dilimleyicide gördüğünüz gramı yazın; toplam kendiliğinden hesaplanır. Başka renk için “+ Renk”.";
     upd(); updTgt(); };
-  const addCg = (color, grams) => {
+  const spools = [...state.filaments].sort((a,b)=>spoolColor(a).localeCompare(spoolColor(b),"tr"));
+  const spoolLabel = x => spoolColor(x)+(str(x.brand).trim()?" · "+str(x.brand).trim():"")+" · "+(spoolKg(x)>0?Math.round(spoolKg(x))+" ₺/kg":"fiyat yok");
+  const addCg = (color, grams, spoolId) => {
     if (cgRows.length>=MAX_COLORS) return;
-    const c = h("input",{class:"i",value:str(color),placeholder:"Renk seçin",list:"cgColors","aria-label":"Renk"});
+    // pick the spool: saved one, else the first spool of that color
+    let sid = spoolById(spoolId) ? spoolId : "";
+    if (!sid && str(color).trim()){ const m = filamentsOfColor(color); if (m.length) sid = (m.find(x=>num(x.grams)>0)||m[0]).id; }
+    const c = h("input",{class:"i",value:str(color),placeholder:"Renk yazın",list:"cgColors","aria-label":"Renk"});
+    const pick = h("select",{class:"i","aria-label":"Makara"},
+      h("option",{value:""},spools.length?"Makara seçin…":"Stokta makara yok"),
+      spools.map(x=>h("option",{value:x.id},spoolLabel(x))),
+      h("option",{value:"__other"},"Stokta olmayan renk (yazarak)"));
+    pick.value = sid || (str(color).trim() ? "__other" : "");
     const g = h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
     const dot = h("span",{class:"sw",style:"background:"+colorOf(color)});
-    const row = h("div",{class:"cg-row"}, dot, c, g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕"));
-    const r = {c, g, row, dot};
-    c.addEventListener("input",()=>{ dot.style.background = colorOf(c.value); updCg(); }); g.addEventListener("input",updCg);
+    const info = h("div",{class:"cg-info muted small"});
+    const row = h("div",{class:"cg-item"}, h("div",{class:"cg-row"}, dot, h("div",{class:"cg-pick"}, pick, c), g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕")), info);
+    const r = {c, g, row, dot, pick, info, get spoolId(){ return spoolById(pick.value) ? pick.value : ""; }};
+    const drawPick = () => { const sp = spoolById(pick.value);
+      c.hidden = !!sp || (spools.length>0 && pick.value==="");
+      if (sp){ c.value = spoolColor(sp); dot.style.background = sp.hex && /^#[0-9a-f]{6}$/i.test(sp.hex) ? sp.hex : colorOf(c.value); }
+      else dot.style.background = colorOf(c.value);
+      drawInfo(); };
+    const drawInfo = () => { const sp = spoolById(pick.value), used = num(g.value);
+      if (!sp){ info.textContent = pick.value==="__other" ? "Stokta olmadığı için stoktan düşülmez." : ""; info.hidden = !info.textContent; return; }
+      const left = num(sp.grams), times = used>0 ? Math.floor(left/used) : 0;
+      info.textContent = "Bu makarada "+NUM.format(left)+" g var"+(used>0 ? " · "+(mode==="plate"?"1 tabla":"1 adet")+" "+NUM.format(used)+" g kullanır → yaklaşık "+times+" "+(mode==="plate"?"tabla":"adet")+" yeter" : "")+(spoolKg(sp)>0?"":" · makaraya fiyat girilmemiş");
+      info.hidden = false; };
+    r.drawInfo = drawInfo;
+    pick.addEventListener("change",()=>{ if (pick.value==="__other"){ c.value=""; c.hidden=false; c.focus(); } drawPick(); updCg(); });
+    c.addEventListener("input",()=>{ dot.style.background = colorOf(c.value); updCg(); }); g.addEventListener("input",()=>{ drawInfo(); updCg(); });
     cgRows.push(r); cgWrap.append(row); addBtn.hidden = cgRows.length>=MAX_COLORS;
+    drawPick();
   };
   const cg0 = mode==="plate" && Array.isArray(d.plateColorGrams) && d.plateColorGrams.length ? d.plateColorGrams
-    : Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams.map(x=>({color:x.color, grams:num(x.grams)>0 ? r2(num(x.grams)*k0) : ""}))
+    : Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams.map(x=>({color:x.color, spoolId:x.spoolId, grams:num(x.grams)>0 ? r2(num(x.grams)*k0) : ""}))
     : colorNames(d).map(n=>({color:n, grams:""}));
-  cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color), x.grams));
+  cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color), x.grams, x.spoolId || (Array.isArray(d.colorGrams) && (d.colorGrams.find(y=>normColor(y.color)===normColor(x.color))||{}).spoolId)));
   // Colors typed on the Temel tab appear here as rows; at least one empty row is always shown.
   const syncCg = () => {
     for (const n of colorNames({color:f.color.value}).map(normColor)){
       if (cgRows.some(r=>str(r.c.value).trim().toLocaleLowerCase("tr")===n.toLocaleLowerCase("tr"))) continue;
       const empty = cgRows.find(r=>!str(r.c.value).trim());
-      if (empty){ empty.c.value = n; empty.dot.style.background = colorOf(n); } else addCg(n,"");
+      if (empty){ empty.c.value = n; const m = filamentsOfColor(n); empty.pick.value = m.length ? (m.find(x=>num(x.grams)>0)||m[0]).id : "__other"; empty.pick.dispatchEvent(new Event("change")); } else addCg(n,"");
     }
     if (!cgRows.length) addCg("","");
     updCg();
@@ -2858,7 +2891,7 @@ function productForm(p, preset){
     modeNote.textContent = pl ? (perNow()>0 ? "Dilimleyicideki tam tabla değerlerini yazın; panel "+perNow()+" adede bölüp 1 adetlik maliyeti kendisi hesaplar." : "Önce “Tablaya sığan adet”i yazın.")
       : "1 adet için gram ve süreyi yazın.";
     segBtns.forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.m===mode)));
-    updHOut(); updCg();
+    cgRows.forEach(r=>r.drawInfo && r.drawInfo()); updHOut(); updCg();
   };
   const setMode = m => { if (m===mode) return;
     const per = perNow();
@@ -2877,7 +2910,7 @@ function productForm(p, preset){
   // 1-unit values used by cost calculators and saving
   const unitVals = () => { const k = mode==="plate" && perNow()>0 ? perNow() : 1;
     return {grams: r2(num(f.grams.value)/k), hours: Math.round(num(f.hours.value)/k*10000)/10000,
-      colors: cgRows.map(r=>({color:normColor(r.c.value.trim()), grams:r2(num(r.g.value)/k), raw:num(r.g.value)})).filter(x=>x.color && x.raw>0)}; };
+      colors: cgRows.map(r=>({color:normColor(r.c.value.trim()), spoolId:r.spoolId, grams:r2(num(r.g.value)/k), raw:num(r.g.value)})).filter(x=>x.color && x.color!=="Belirtilmemiş" && x.raw>0)}; };
   let photo = imgSrc(d), busy = false;
   const fileIn = h("input",{type:"file",accept:"image/*",id:"pPhoto",style:"display:none"});
   const prev = h("div",{class:"ph"});
@@ -2946,7 +2979,7 @@ function productForm(p, preset){
     const line = (a,b,c) => h("div",{class:"pc-line"}, h("span",null,a), h("span",{class:"muted small"},b), h("b",{class:"mono"},c));
     calc.replaceChildren(h("div",{class:"pc"},
       h("b",null, per>0 ? "Tabla basma bedeli ("+per+" adet · "+(u.hours>0?fmtHours(u.hours*plate):"süre yok")+")" : "Basma bedeli (1 adet)"),
-      ...(byColor ? u.colors.map(c=>{ const ck = colorKg(c.color), kk = ck||defaultKgPrice();
+      ...(byColor ? u.colors.map(c=>{ const ck = entryKg(c), kk = ck||defaultKgPrice();
           return line("Filament · "+c.color, NUM.format(r2(c.grams*plate))+" g × "+Math.round(kk)+" ₺/kg"+(ck?"":" (fiyat yok, varsayılan)"), TL2(c.grams*plate/1000*kk)); })
         : [line("Filament", NUM.format(u.grams*plate)+" g × "+Math.round(kg)+" ₺/kg", TL2(fil*plate))]),
       line("Elektrik", fmtHours(u.hours*plate)+" × "+NUM.format(printerWatt())+" W = "+NUM.format(kwhOf(u.hours*plate))+" kWh × "+TL2(kwhPrice()), TL2(el*plate)),
@@ -2992,10 +3025,10 @@ function productForm(p, preset){
       const body = {...prev, name:f.name.value.trim(),category:f.category.value,material:f.material.value,color:f.color.value.trim(),
         grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:chans.includes("etsy")?num(f.priceEtsy.value):0,priceDolap:chans.includes("dolap")?num(f.priceDolap.value):0,priceShopier:chans.includes("shopier")?num(f.priceShopier.value):0,channels:chans.slice(),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
         createdAt:d.createdAt||Date.now()};
-      const uv = unitVals(), cg = uv.colors.map(x=>({color:x.color, grams:x.grams}));
+      const uv = unitVals(), cg = uv.colors.map(x=>({color:x.color, grams:x.grams, ...(x.spoolId?{spoolId:x.spoolId}:{})}));
       if (cg.length) body.colorGrams = cg; else delete body.colorGrams;
       body.entryMode = mode;
-      if (mode==="plate"){ body.plateGrams = num(f.grams.value); body.plateHours = num(f.hours.value); body.plateColorGrams = uv.colors.map(x=>({color:x.color, grams:x.raw})); }
+      if (mode==="plate"){ body.plateGrams = num(f.grams.value); body.plateHours = num(f.hours.value); body.plateColorGrams = uv.colors.map(x=>({color:x.color, grams:x.raw, ...(x.spoolId?{spoolId:x.spoolId}:{})})); }
       else { delete body.plateGrams; delete body.plateHours; delete body.plateColorGrams; }
       if (!body.color && cg.length) body.color = cg.map(x=>x.color).join(", ");
       if (imgSrc({image:photo})) body.image = photo; else delete body.image;
@@ -3010,12 +3043,12 @@ function productForm(p, preset){
     field(gLbl,f.grams), h("label",{class:"f",for:"pHours"},hLbl,f.hours,hOut),
     field("Filament fiyatı (₺ / kg) · isteğe bağlı",f.kg),
     (()=>{ const wrap = h("div",{style:"display:grid;gap:6px;align-content:end"});
-      const draw = () => { const cs = cgRows.map(r=>normColor(r.c.value)).filter(c=>c && c!=="Belirtilmemiş");
+      const draw = () => { const cs = cgRows.map(r=>({color:normColor(r.c.value), spoolId:r.spoolId})).filter(c=>c.color && c.color!=="Belirtilmemiş");
         if (num(f.kg.value)>0){ wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Elle yazdığınız fiyat kullanılıyor. Renklerin kendi fiyatı için kutuyu boşaltın.")); return; }
         if (!cs.length){ wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Renk eklerseniz her rengin fiyatı stoktaki makaralardan kendiliğinden alınır.")); return; }
-        const miss = cs.filter(c=>!colorKg(c));
-        wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Her rengin fiyatı kendiliğinden alınıyor:"),
-          h("div",{class:"chips",style:"margin:0"}, cs.map(c=>{ const k = colorKg(c); return h("span",{class:"chip",style:k?"":"border-style:dashed;opacity:.8"}, h("span",{class:"sw",style:"background:"+colorOf(c)+";width:10px;height:10px;display:inline-block;border-radius:50%;margin-right:6px"}), c+" · "+(k?Math.round(k)+" ₺":"fiyat yok")); })),
+        const miss = cs.filter(c=>!entryKg(c));
+        wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Seçtiğiniz makaraların fiyatı kullanılıyor:"),
+          h("div",{class:"chips",style:"margin:0"}, cs.map(c=>{ const k = entryKg(c); return h("span",{class:"chip",style:k?"":"border-style:dashed;opacity:.8"}, h("span",{class:"sw",style:"background:"+colorOf(c.color)+";width:10px;height:10px;display:inline-block;border-radius:50%;margin-right:6px"}), c.color+" · "+(k?Math.round(k)+" ₺/kg":"fiyat yok")); })),
           miss.length ? h("p",{class:"muted small",style:"margin:0"},"Fiyatı olmayan renk için varsayılan ("+Math.round(defaultKgPrice())+" ₺) kullanılır. Filament sayfasında o makaraya fiyat girin.") : null);
       };
       priceDraw = draw; draw(); f.kg.addEventListener("input",draw);

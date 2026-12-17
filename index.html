@@ -463,6 +463,8 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 .cg-pick{display:grid;gap:6px;min-width:0}
 .cg-pick select{min-width:0;text-overflow:ellipsis}
 .cg-info{padding-left:26px;font-size:.78rem}
+.cg-new{display:grid;gap:8px;margin:4px 0 4px 26px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
+.cg-new-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 @media (max-width:560px){.cg-row{grid-template-columns:auto minmax(0,1fr) auto}.cg-row>input[type=number]{grid-column:2;grid-row:2;width:130px}}
 .cg-sum{font-size:.8rem;color:var(--muted)}
 .i::placeholder{color:var(--muted);opacity:.55}
@@ -657,7 +659,8 @@ function colorKg(color){
   const g = bs.reduce((a,b)=>a+buyGrams(b),0);
   return g>0 ? bs.reduce((a,b)=>a+num(b.qty)*num(b.unitPrice),0)/g*1000 : 0;
 }
-const spoolById = id => id ? state.filaments.find(f=>f.id===id) : null;
+const pendingSpools = new Map(); // spools added from the product form, until the live data arrives
+const spoolById = id => id ? (state.filaments.find(f=>f.id===id) || pendingSpools.get(id) || null) : null;
 const spoolColor = f => normColor(str(f.color).trim() || str(f.name).replace(/\s*(PLA|PETG|ABS|TPU|ASA)\b.*$/i,"").trim() || str(f.name));
 // ₺/kg of one color entry: the chosen spool if it has a price, else by color name.
 const entryKg = c => { const sp = spoolById(c && c.spoolId); return sp && spoolKg(sp)>0 ? spoolKg(sp) : colorKg(c && c.color); };
@@ -734,7 +737,7 @@ async function save(col, id, data){
       return true;
     }catch(e){ return writeFailed(e); }
   }
-  if (id){ const i = state[col].findIndex(x=>x.id===id); if (i>=0) state[col][i] = {...body,id}; }
+  if (id){ const i = state[col].findIndex(x=>x.id===id); if (i>=0) state[col][i] = {...body,id}; else state[col].push({...body,id}); }
   else state[col].push({...body, id:"local"+(++localSeq)});
   render(); return true;
 }
@@ -1966,6 +1969,32 @@ function viewFilament(){
     [["stok","Stok"],["alim","Alımlar"]].map(([id,name])=>h("button",{class:"chip",type:"button",role:"tab","aria-selected":String(state.filTab===id),"aria-pressed":String(state.filTab===id),onclick:()=>{ state.filTab=id; render(); }},name)));
   return h("div",null, state.filTab==="alim" ? viewBuys(tabs) : viewStock(tabs));
 }
+// Spools the owner listed in chat (prices as of Dec 2026). Shown as a one-tap import until each color is in stock.
+const KNOWN_SPOOLS = [
+  {name:"Kırmızı", brand:"Creality", spool:1000, spoolPrice:765},
+  {name:"Siyah", brand:"Sunlu", spool:1000, spoolPrice:670},
+  {name:"Kahverengi", brand:"Sunlu", spool:1000, spoolPrice:699},
+  {name:"Yeşil", brand:"Sunlu", spool:1000, spoolPrice:700},
+  {name:"Sarı", brand:"Snapmaker", spool:500, spoolPrice:350, note:"Yazıcıyla gelen makara. Bitince Sunlu sarı 1 kg 700 ₺"}];
+function missingKnownSpools(){ return KNOWN_SPOOLS.filter(k=>!filamentsOfColor(k.name).length); }
+function knownSpoolsCard(){
+  const miss = missingKnownSpools();
+  if (!miss.length || state.readOnly || state.settings.knownSpoolsDone) return null;
+  return h("section",{class:"panel",style:"margin-bottom:14px;border:1px dashed var(--accent)"},
+    h("div",{class:"sec-head"}, h("h3",null,"Bana yazdığınız makaralar"), h("span",{class:"muted small"},"henüz stokta yok")),
+    h("div",{style:"display:grid;gap:6px;margin:8px 0 12px"}, miss.map(k=>h("div",{class:"row",style:"gap:8px"},
+      h("span",{class:"sw",style:"background:"+colorOf(k.name)+";width:12px;height:12px;border-radius:50%;display:inline-block"}),
+      h("b",null,k.name), h("span",{class:"muted"},k.brand+" · "+NUM.format(k.spool)+" g · "+TRY.format(k.spoolPrice))))),
+    h("p",{class:"muted small",style:"margin:0 0 10px"},"Kalan gram dolu makara olarak eklenir; sonra her makarayı açıp gerçek kalan gramı düzeltebilirsiniz."),
+    h("div",{class:"row",style:"gap:8px"},
+      h("button",{class:"btn primary",type:"button",onclick:async ()=>{
+        for (const k of missingKnownSpools()){
+          const {note, ...rest} = k;
+          await save("filaments", null, {...rest, material:"PLA", hex:"", grams:k.spool, pricePerKg:k.spoolPrice/k.spool*1000, ...(note?{note}:{}), createdAt:Date.now()});
+        }
+        toast("Makaralar stoğa eklendi"); render(); }},"Hepsini stoğa ekle"),
+      h("button",{class:"btn ghost",type:"button",onclick:()=>saveSettings({knownSpoolsDone:true})},"Gizle")));
+}
 function viewStock(tabs){
   const list = [...state.filaments].sort((a,b)=>str(a.material).localeCompare(str(b.material),"tr") || str(a.name).localeCompare(str(b.name),"tr"));
   const total = list.reduce((a,f)=>a+num(f.grams),0);
@@ -1976,7 +2005,7 @@ function viewStock(tabs){
     head("Filament stoğu","Elinizdeki makaraları ve kalan gramı takip edin. "+th+" gramın altına düşen makara Panel'de uyarı olarak çıkar.",
       h("button",{class:"btn",type:"button",onclick:()=>buyForm()},"Alım kaydet"),
       h("button",{class:"btn primary",type:"button",onclick:()=>filamentForm()},"Makara ekle")),
-    tabs,
+    tabs, knownSpoolsCard(),
     list.length ? h("div",{class:"kpis"},
       kpi("Toplam stok", NUM.format(total/1000)+" kg", list.length+" makara"),
       kpi("Baskı planı ihtiyacı", NUM.format(need/1000)+" kg", need<=0 ? "basılacak ürün yok" : total>=need ? "stok yeterli" : h("span",{style:"color:var(--bad);font-weight:600"},NUM.format((need-total)/1000)+" kg eksik")),
@@ -2846,15 +2875,36 @@ function productForm(p, preset){
     const pick = h("select",{class:"i","aria-label":"Makara"},
       h("option",{value:""},spools.length?"Makara seçin…":"Stokta makara yok"),
       spools.map(x=>h("option",{value:x.id},spoolLabel(x))),
+      h("option",{value:"__new"},"+ Yeni makara ekle"),
       h("option",{value:"__other"},"Stokta olmayan renk (yazarak)"));
     pick.value = sid || (str(color).trim() ? "__other" : "");
     const g = h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
     const dot = h("span",{class:"sw",style:"background:"+colorOf(color)});
     const info = h("div",{class:"cg-info muted small"});
-    const row = h("div",{class:"cg-item"}, h("div",{class:"cg-row"}, dot, h("div",{class:"cg-pick"}, pick, c), g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕")), info);
+    // Inline "new spool" box: saves a spool to filament stock and selects it.
+    const ns = {name:h("input",{class:"i",placeholder:"Renk (ör. Siyah)"}), brand:h("input",{class:"i",placeholder:"Marka (ör. Sunlu)"}),
+      spool:h("input",{class:"i",type:"number",min:"1",inputmode:"numeric",value:"1000"}), price:h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 670"}),
+      left:h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa makara kadar"})};
+    const lbl = (t,el) => h("label",{class:"f"},h("span",null,t),el);
+    const newBox = h("div",{class:"cg-new",hidden:true},
+      h("b",null,"Yeni makara · filament stoğuna eklenir"),
+      h("div",{class:"cg-new-grid"}, lbl("Renk",ns.name), lbl("Marka",ns.brand), lbl("Makara (g)",ns.spool), lbl("Makara fiyatı (₺)",ns.price), lbl("Kalan (g)",ns.left)),
+      h("div",{class:"row",style:"gap:8px"},
+        h("button",{class:"btn small primary",type:"button",onclick:async ()=>{
+          const name = ns.name.value.trim(); if (!name){ ns.name.focus(); return; }
+          const size = Math.max(1,num(ns.spool.value)||1000), price = num(ns.price.value);
+          const id = "fl"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+          const body = {name:normColor(name), brand:ns.brand.value.trim(), material:"PLA", hex:"", spool:size, grams:ns.left.value!=="" ? Math.max(0,num(ns.left.value)) : size,
+            spoolPrice:price, pricePerKg:price>0 ? price/size*1000 : 0, createdAt:Date.now()};
+          if (!(await save("filaments", id, body))) return;
+          const sp = {...body, id}; pendingSpools.set(id, sp); spools.push(sp);
+          for (const rr of cgRows){ const o = h("option",{value:id},spoolLabel(sp)); rr.pick.insertBefore(o, rr.pick.querySelector('option[value="__new"]')); }
+          pick.value = id; newBox.hidden = true; drawPick(); updCg(); toast("Makara stoğa eklendi"); }},"Ekle"),
+        h("button",{class:"btn small ghost",type:"button",onclick:()=>{ newBox.hidden = true; pick.value = ""; drawPick(); updCg(); }},"Vazgeç")));
+    const row = h("div",{class:"cg-item"}, h("div",{class:"cg-row"}, dot, h("div",{class:"cg-pick"}, pick, c), g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕")), info, newBox);
     const r = {c, g, row, dot, pick, info, get spoolId(){ return spoolById(pick.value) ? pick.value : ""; }};
     const drawPick = () => { const sp = spoolById(pick.value);
-      c.hidden = !!sp || (spools.length>0 && pick.value==="");
+      c.hidden = !!sp || pick.value==="__new" || (spools.length>0 && pick.value==="");
       if (sp){ c.value = spoolColor(sp); dot.style.background = sp.hex && /^#[0-9a-f]{6}$/i.test(sp.hex) ? sp.hex : colorOf(c.value); }
       else dot.style.background = colorOf(c.value);
       drawInfo(); };
@@ -2864,7 +2914,10 @@ function productForm(p, preset){
       info.textContent = "Bu makarada "+NUM.format(left)+" g var"+(used>0 ? " · "+(mode==="plate"?"1 tabla":"1 adet")+" "+NUM.format(used)+" g kullanır → yaklaşık "+times+" "+(mode==="plate"?"tabla":"adet")+" yeter" : "")+(spoolKg(sp)>0?"":" · makaraya fiyat girilmemiş");
       info.hidden = false; };
     r.drawInfo = drawInfo;
-    pick.addEventListener("change",()=>{ if (pick.value==="__other"){ c.value=""; c.hidden=false; c.focus(); } drawPick(); updCg(); });
+    pick.addEventListener("change",()=>{
+      if (pick.value==="__new"){ ns.name.value = str(c.value).trim(); newBox.hidden = false; c.hidden = true; info.hidden = true; (ns.name.value ? ns.brand : ns.name).focus(); return; }
+      newBox.hidden = true;
+      if (pick.value==="__other"){ c.value=""; c.hidden=false; c.focus(); } drawPick(); updCg(); });
     c.addEventListener("input",()=>{ dot.style.background = colorOf(c.value); updCg(); }); g.addEventListener("input",()=>{ drawInfo(); updCg(); });
     cgRows.push(r); cgWrap.append(row); addBtn.hidden = cgRows.length>=MAX_COLORS;
     drawPick();

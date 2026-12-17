@@ -384,6 +384,8 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 @media (max-width:560px){.trash-row{grid-template-columns:minmax(0,1fr)}.trash-row .acts{justify-content:flex-start}}
 .cg-row{display:grid;grid-template-columns:auto minmax(0,1fr) 84px auto;gap:8px;align-items:center}
 .cg-sum{font-size:.8rem;color:var(--muted)}
+.i::placeholder{color:var(--muted);opacity:.55}
+.i[readonly]{background:var(--surface-2);color:var(--muted)}
 .login{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);padding:20px}
 .login[hidden]{display:none}
 .login-card{width:min(380px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 22px;display:grid;gap:12px}
@@ -2539,38 +2541,88 @@ function productForm(p, preset){
     material: sel("pMat", MATERIALS, d.material||"PLA"),
     color: inp("pColor", d.color, {placeholder:"ör. Pastel pembe"}),
     kg: inp("pKg", num(d.filamentKg)>0 ? d.filamentKg : "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa varsayılan: "+Math.round(defaultKgPrice())+" ₺"}),
-    grams: inp("pGrams", d.grams, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"12"}),
-    hours: inp("pHours", d.hours, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"1.5"}),
+    grams: inp("pGrams", "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 12"}),
+    hours: inp("pHours", "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 1.5"}),
     extra: inp("pExtra", d.extraCost, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 2.5"}),
     priceEtsy: inp("pPriceEtsy", d.priceEtsy||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     priceDolap: inp("pPriceDolap", d.priceDolap||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
-    price: inp("pPrice", d.price, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"120"}),
+    price: inp("pPrice", d.price, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 120"}),
     stock: inp("pStock", d.stock==null?10:d.stock, {type:"number",step:"1",inputmode:"numeric"}),
     produced: inp("pProd", p ? producedOf(p) : "", {type:"number",min:"0",step:"1",inputmode:"numeric",placeholder:"ör. 20"}),
     perPlate: inp("pPer", d.perPlate||"", {type:"number",min:"1",step:"1",inputmode:"numeric",placeholder:"ör. 7"}),
     note: h("textarea",{class:"i",id:"pNote",placeholder:"Ölçü, kişiselleştirme seçenekleri, baskı ayarı…"})
   };
   f.note.value = str(d.note);
-  // Grams per filament color (1 unit) — feeds the color report.
+  // Entry mode: values for 1 piece, or for the whole plate (divided by "Tablaya sığan adet" on save).
+  const r2 = v => Math.round(v*100)/100;
+  const per0 = Math.max(0, Math.round(num(d.perPlate)));
+  let mode = d.entryMode==="plate" && per0>0 ? "plate" : "unit";
+  const k0 = mode==="plate" ? per0 : 1;
+  const show = (plateVal, unitVal) => plateVal!=null && plateVal!=="" && mode==="plate" ? plateVal : (num(unitVal)>0 ? r2(num(unitVal)*k0) : "");
+  f.grams.value = show(d.plateGrams, d.grams); f.hours.value = show(d.plateHours, d.hours);
+  const perNow = () => Math.max(0, Math.round(num(f.perPlate.value)));
+  const gLbl = h("span"), hLbl = h("span"), cgTitle = h("b"), modeNote = h("p",{class:"muted full",style:"margin:-4px 0 0;font-size:.8rem"});
+  const hOut = h("span",{class:"muted small"});
+  const updHOut = () => { const v = num(f.hours.value); hOut.textContent = v>0 ? "= "+fmtHours(v)+(mode==="plate"&&perNow()>0 ? " · 1 adet "+fmtHours(v/perNow()) : "") : "1 sa 30 dk = 1.5"; };
+  // Grams per filament color — feeds the color report. Max 4 colors (Snapmaker U1 has 4 heads).
+  const MAX_COLORS = 4;
   const cgRows = [];
+  const colorOpts = [...new Set([...state.filaments.map(x=>normColor(str(x.color)||str(x.name).replace(/\s*(PLA|PETG|ABS|TPU|ASA)\b.*$/i,""))), "Beyaz","Siyah","Kırmızı","Sarı","Mavi","Yeşil","Turuncu","Mor","Pembe","Gri","Kahverengi","Altın","Gümüş"].filter(Boolean))];
+  const dl = h("datalist",{id:"cgColors"}, colorOpts.map(c=>h("option",{value:c})));
   const cgWrap = h("div",{style:"display:grid;gap:6px"}), cgSum = h("span",{class:"cg-sum"});
-  const updCg = () => { const t = cgRows.reduce((a,r)=>a+num(r.g.value),0), tot = num(f.grams.value);
-    cgSum.textContent = t>0 ? "Renklerin toplamı "+NUM.format(t)+" g"+(tot>0 ? " · ürün "+NUM.format(tot)+" g"+(Math.abs(t-tot)>0.5?" (farklı)":" ✓") : "") : "Boş bırakırsanız toplam gram renklere eşit bölünür (tahmini)."; };
+  const addBtn = h("button",{class:"btn small",type:"button",onclick:()=>{ addCg("",""); cgRows[cgRows.length-1].c.focus(); }},"+ Renk");
+  const updCg = () => { const t = cgRows.reduce((a,r)=>a+num(r.g.value),0);
+    addBtn.hidden = cgRows.length>=MAX_COLORS;
+    if (t>0){ f.grams.value = r2(t); f.grams.readOnly = true; }
+    else f.grams.readOnly = false;
+    const per = perNow();
+    cgSum.textContent = t>0
+      ? "Toplam "+NUM.format(r2(t))+" g (renklerden hesaplandı)"+(mode==="plate" && per>0 ? " · 1 adet "+NUM.format(r2(t/per))+" g" : "")
+      : "Renk gramlarını yazarsanız toplam gram kendiliğinden hesaplanır. Boş bırakırsanız toplam gram renklere eşit bölünür (tahmini).";
+    upd(); updTgt(); };
   const addCg = (color, grams) => {
-    const c = h("input",{class:"i",value:str(color),placeholder:"Renk, ör. Kırmızı","aria-label":"Renk"});
+    if (cgRows.length>=MAX_COLORS) return;
+    const c = h("input",{class:"i",value:str(color),placeholder:"Renk seçin",list:"cgColors","aria-label":"Renk"});
     const g = h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
-    const dot = h("span",{class:"sw",style:"background:"+safeColor(color)});
+    const dot = h("span",{class:"sw",style:"background:"+colorOf(color)});
     const row = h("div",{class:"cg-row"}, dot, c, g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕"));
     const r = {c, g, row};
-    c.addEventListener("input",()=>{ dot.style.background = safeColor(c.value); }); g.addEventListener("input",updCg);
-    cgRows.push(r); cgWrap.append(row); updCg();
+    c.addEventListener("input",()=>{ dot.style.background = colorOf(c.value); }); g.addEventListener("input",updCg);
+    cgRows.push(r); cgWrap.append(row); addBtn.hidden = cgRows.length>=MAX_COLORS;
   };
-  (Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams : colorNames(d).map(n=>({color:n, grams:""}))).forEach(x=>addCg(normColor(x.color), x.grams));
-  f.grams.addEventListener("input",updCg);
-  const cgBox = h("div",{class:"full tgt-box"}, h("div",{class:"row",style:"justify-content:space-between"}, h("b",null,"Renklere göre filament (1 adet)"),
-      h("button",{class:"btn small",type:"button",onclick:()=>addCg("","")},"+ Renk")),
-    h("p",{class:"muted small",style:"margin:0"},"Dilimleyicide her rengin gramını görürsünüz (tam tablayı adede bölün). Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir."),
-    cgWrap, cgSum);
+  const cg0 = mode==="plate" && Array.isArray(d.plateColorGrams) && d.plateColorGrams.length ? d.plateColorGrams
+    : Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams.map(x=>({color:x.color, grams:num(x.grams)>0 ? r2(num(x.grams)*k0) : ""}))
+    : colorNames(d).map(n=>({color:n, grams:""}));
+  cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color), x.grams));
+  const drawMode = () => {
+    const pl = mode==="plate";
+    gLbl.textContent = pl ? "Toplam filament (gram, tam tabla)" : "Filament (gram, 1 adet)";
+    hLbl.textContent = pl ? "Baskı süresi (saat, tam tabla)" : "Baskı süresi (saat, 1 adet)";
+    cgTitle.textContent = pl ? "Renkler ve gramları (tam tabla)" : "Renkler ve gramları (1 adet)";
+    modeNote.textContent = pl ? (perNow()>0 ? "Dilimleyicideki tam tabla değerlerini yazın; panel "+perNow()+" adede bölüp 1 adetlik maliyeti kendisi hesaplar." : "Önce “Tablaya sığan adet”i yazın.")
+      : "1 adet için gram ve süreyi yazın.";
+    segBtns.forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.m===mode)));
+    updHOut(); updCg();
+  };
+  const setMode = m => { if (m===mode) return;
+    const per = perNow();
+    if (m==="plate" && !(per>0)){ toast("Önce “Tablaya sığan adet”i yazın"); f.perPlate.focus(); return; }
+    const k = m==="plate" ? per : 1/per;   // convert what is already typed
+    const r4 = v => Math.round(v*10000)/10000;
+    for (const inpEl of [f.hours, ...cgRows.map(r=>r.g)]) if (num(inpEl.value)>0) inpEl.value = r4(num(inpEl.value)*k);
+    if (!cgRows.some(r=>num(r.g.value)>0) && num(f.grams.value)>0) f.grams.value = r4(num(f.grams.value)*k);
+    mode = m; drawMode(); };
+  const segBtns = [["unit","1 adet"],["plate","Tam tabla"]].map(([m,t])=>h("button",{type:"button","data-m":m,onclick:()=>setMode(m)},t));
+  const modeBox = h("div",{class:"f full"}, h("span",null,"Gram ve süreyi nasıl gireceksiniz?"), h("div",{class:"seg"},segBtns));
+  f.perPlate.addEventListener("input",()=>{ if (mode==="plate" && !(perNow()>0)) { mode="unit"; } drawMode(); });
+  f.hours.addEventListener("input",updHOut);
+  const cgBox = h("div",{class:"full tgt-box"}, h("div",{class:"row",style:"justify-content:space-between"}, cgTitle, addBtn),
+    h("p",{class:"muted small",style:"margin:0"},"En fazla 4 renk. Dilimleyicide her rengin kaç gram harcadığını görürsünüz. Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir."),
+    cgWrap, cgSum, dl);
+  // 1-unit values used by cost calculators and saving
+  const unitVals = () => { const k = mode==="plate" && perNow()>0 ? perNow() : 1;
+    return {grams: r2(num(f.grams.value)/k), hours: Math.round(num(f.hours.value)/k*10000)/10000,
+      colors: cgRows.map(r=>({color:normColor(r.c.value.trim()), grams:r2(num(r.g.value)/k), raw:num(r.g.value)})).filter(x=>x.color && x.raw>0)}; };
   let photo = imgSrc(d), busy = false;
   const fileIn = h("input",{type:"file",accept:"image/*",id:"pPhoto",style:"display:none"});
   const prev = h("div",{class:"ph"});
@@ -2596,38 +2648,42 @@ function productForm(p, preset){
   const photoBox = h("div",{class:"f full"}, h("span",null,"Ürün fotoğrafı (kapak)"),
     h("div",{class:"photo-pick"}, prev, h("div",null, h("div",{class:"acts"}, pickBtn, delBtn), h("p",{class:"muted",style:"margin:6px 0 0;font-size:.8rem"},"Kare fotoğraf en iyi görünür. Telefondan doğrudan çekebilirsiniz."), photoMsg)), fileIn);
   const calc = h("div",{class:"calc"});
-  const upd = () => { const t={grams:f.grams.value,hours:f.hours.value,price:f.price.value,extraCost:f.extra.value,filamentKg:f.kg.value}; const c=costOf(t); calc.replaceChildren(
+  const upd = () => { const u=unitVals(); const t={grams:u.grams,hours:u.hours,price:f.price.value,extraCost:f.extra.value,filamentKg:f.kg.value}; const c=costOf(t); calc.replaceChildren(
     h("span",null,"Maliyet: ",h("b",{class:"mono"},TRY.format(c))),
     h("span",null,"Birim kâr: ",h("b",{class:"mono"},TRY.format(num(t.price)-c))),
     h("span",null,"Marj: ",h("b",{class:"mono"},num(t.price)>0?"%"+NUM.format(marginOf(t)):"—"))); };
-  for (const k of ["grams","hours","price","extra","kg"]) f[k].addEventListener("input",upd); upd();
+  for (const k of ["grams","hours","price","extra","kg","perPlate"]) f[k].addEventListener("input",upd);
   const tgt = inp("pTarget","",{type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 200"});
   const tgtOut = h("div",{style:"display:grid;gap:8px"});
-  const updTgt = () => { const T=num(tgt.value), c=costOf({grams:f.grams.value,hours:f.hours.value,extraCost:f.extra.value,filamentKg:f.kg.value});
+  const updTgt = () => { const u=unitVals(), T=num(tgt.value), c=costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:f.kg.value});
     if (!(T>0)){ tgtOut.replaceChildren(h("span",{class:"muted small"},"Her satıştan elinize kalmasını istediğiniz net tutarı yazın; panel her kanal için satış fiyatını bulur.")); return; }
     tgtOut.replaceChildren(...FEE_CHANNELS.map(ch=>{ const pr=priceFor(ch.id,T,c); const fld = ch.id==="etsy"?f.priceEtsy : ch.id==="dolap"?f.priceDolap : f.price;
       return h("div",{class:"tgt-row"}, h("span",null,ch.id==="shopier"?"Shopier / Instagram":ch.name), h("b",{class:"mono"},TRY.format(pr)),
         h("button",{class:"btn small",type:"button",onclick:()=>{ fld.value=pr; upd(); toast((ch.id==="shopier"?"Türkiye":ch.name)+" fiyatı "+TRY.format(pr)+" yapıldı"); }},"Kullan")); })); };
-  for (const k of ["grams","hours","extra","kg"]) f[k].addEventListener("input",updTgt);
-  tgt.addEventListener("input",updTgt); updTgt();
+  for (const k of ["grams","hours","extra","kg","perPlate"]) f[k].addEventListener("input",updTgt);
+  tgt.addEventListener("input",updTgt); drawMode();
   const tgtBox = h("div",{class:"full tgt-box"}, h("b",null,"Hedef kârdan fiyat hesapla"), field("Bir adetten elime kalsın (₺)",tgt), tgtOut);
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       if (!f.name.value.trim()){ f.name.focus(); return; }
       if (busy){ toast("Fotoğraf yükleniyor, birkaç saniye bekleyin"); return; }
       const {id:_pid, ...prev} = p||{};
       const body = {...prev, name:f.name.value.trim(),category:f.category.value,material:f.material.value,color:f.color.value.trim(),
-        grams:num(f.grams.value),hours:num(f.hours.value),extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:num(f.priceEtsy.value),priceDolap:num(f.priceDolap.value),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
+        grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:num(f.priceEtsy.value),priceDolap:num(f.priceDolap.value),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
         createdAt:d.createdAt||Date.now()};
-      const cg = cgRows.map(r=>({color:r.c.value.trim(), grams:num(r.g.value)})).filter(x=>x.color && x.grams>0);
+      const uv = unitVals(), cg = uv.colors.map(x=>({color:x.color, grams:x.grams}));
       if (cg.length) body.colorGrams = cg; else delete body.colorGrams;
+      body.entryMode = mode;
+      if (mode==="plate"){ body.plateGrams = num(f.grams.value); body.plateHours = num(f.hours.value); body.plateColorGrams = uv.colors.map(x=>({color:x.color, grams:x.raw})); }
+      else { delete body.plateGrams; delete body.plateHours; delete body.plateColorGrams; }
       if (!body.color && cg.length) body.color = cg.map(x=>x.color).join(", ");
       if (imgSrc({image:photo})) body.image = photo; else delete body.image;
       if (await save("products", p&&p.id, body)){ closeSheet(); toast(p?"Ürün güncellendi":"Ürün eklendi"); } }},
     photoBox, field("Ürün adı",f.name,true), field("Kategori",f.category), field("Malzeme",f.material),
     field("Renk",f.color), field("Stok (adet)",f.stock),
     field("Bugüne kadar üretilen (adet)",f.produced), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Baskı planında “1 tabla basıldı” ve stoktaki + düğmesi bu sayıyı kendiliğinden artırır."),
-    field("Tablaya sığan adet",f.perPlate), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Tam tablanın gramını ve süresini bu sayıya bölüp aşağıya 1 adet için girin."),
-    field("Filament (gram, 1 adet)",f.grams), field("Baskı süresi (saat, 1 adet)",f.hours), cgBox,
+    field("Tablaya sığan adet",f.perPlate), h("p",{class:"muted",style:"margin:auto 0 0;font-size:.8rem"},"Dilimleyicide bir tablaya kaç adet dizdiğiniz."),
+    modeBox, modeNote, cgBox,
+    field(gLbl,f.grams), h("label",{class:"f",for:"pHours"},hLbl,f.hours,hOut),
     field("Filament fiyatı (₺ / kg) · bu ürün için",f.kg),
     (()=>{ const priced = state.filaments.filter(x=>spoolKg(x)>0);
       const wrap = h("div",{style:"display:grid;gap:6px;align-content:end"});

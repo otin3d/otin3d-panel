@@ -277,6 +277,7 @@ label.f,div.f{position:relative}
 .sl-ph{width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center}
 .sl-ph img{width:100%;height:100%;object-fit:cover}
 .sl-main{display:grid;gap:2px;min-width:0}
+.card[hidden]{display:none}
 .sl-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-stock{display:grid;justify-items:start;gap:4px}
 .sl-c{display:grid;justify-items:end;gap:1px}
@@ -569,7 +570,7 @@ const NAV = [
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 // Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
-const APP_VERSION = "otin3d-v2-18"; // must equal CACHE in sw.js
+const APP_VERSION = "otin3d-v2-19"; // must equal CACHE in sw.js
 const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
 const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
@@ -598,7 +599,7 @@ const DEFAULT_FEES = {
 // ---------- state ----------
 const state = {
   products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[], prints:[], expenses:[], trash:[],
-  repTab:"satis", prodView:(()=>{ try{ return localStorage.getItem("otin3d-prodView")||"liste"; }catch(e){ return "liste"; } })(), stockSort:"ad", repPeriod:"ay", repOffset:0,
+  prodTab:"uretim", libCat:"Tümü", repTab:"satis", prodView:(()=>{ try{ return localStorage.getItem("otin3d-prodView")||"liste"; }catch(e){ return "liste"; } })(), stockSort:"ad", repPeriod:"ay", repOffset:0,
   settings:{filamentKg:650, hourCost:0, shopName:"Katman Stüdyo", targetStock:10, deadline:"2026-12-26", filamentLow:200, fees:JSON.parse(JSON.stringify(DEFAULT_FEES))},
   loaded:{}, mode:"loading", readOnly:false,
   filter:"Tümü", selecting:false, selected:new Set(), openCards:new Set(), custQ:"", repMonth:"", filTab:"stok", buyPeriod:"ay", buyOffset:0, ideaFilter:"aktif", orderFilter:"acik", weekOffset:0, generated:null, genError:"", genBusy:false,
@@ -1319,34 +1320,37 @@ function aiError(e){
 // ----- Products -----
 function viewProducts(){
   const arch = state.products.filter(p=>p.archived), act = activeProducts();
-  const cats = ["Tümü", ...allCategories().filter(c=>act.some(p=>p.category===c)), ...(arch.length?["Arşiv"]:[])];
-  const catCount = c => c==="Tümü" ? act.length : c==="Arşiv" ? arch.length : act.filter(p=>p.category===c).length;
+  const cats = ["Tümü", ...allCategories().filter(c=>act.some(p=>p.category===c)), ];
+  const catCount = c => c==="Tümü" ? act.length : act.filter(p=>p.category===c).length;
   if (!cats.includes(state.filter)) state.filter = "Tümü";
-  const inArch = state.filter==="Arşiv";
+  const inArch = state.prodTab==="kutuphane";
   if (inArch && state.selecting){ state.selecting=false; state.selected.clear(); }
+  const tabs = h("div",{class:"seg",role:"group","aria-label":"Ürün bölümü",style:"margin-bottom:12px"}, [["uretim","Üretimde",act.length],["kutuphane","Kütüphane",arch.length]].map(([id,t,c])=>
+    h("button",{type:"button","aria-pressed":String(state.prodTab===id),onclick:()=>{ state.prodTab=id; render(); }},t+" ("+c+")")));
+  if (inArch) return viewLibrary(arch, tabs);
   const list = (inArch ? arch : act.filter(p=>state.filter==="Tümü"||p.category===state.filter)).sort((a,b)=>str(a.name).localeCompare(str(b.name),"tr"));
   for (const id of [...state.selected]) if (!act.some(p=>p.id===id)) state.selected.delete(id);
   const n = state.selected.size;
   const stopSel = () => { state.selecting=false; state.selected.clear(); render(); };
   return h("div",null,
-    head("Ürünler","Stok listesi, maliyet ve fiyatlar. Ortadaki stok sayısına dokunup sayım yapabilir, + ile yeni bastığınızı ekleyebilirsiniz. Artık üretmediğiniz ürünleri “Seç” ile seçip kaldırabilirsiniz.",
+    head("Ürünler","Stok listesi, maliyet ve fiyatlar. Ortadaki stok sayısına dokunup sayım yapabilir, + ile yeni bastığınızı ekleyebilirsiniz. Artık üretmediğiniz ürünleri “Seç” ile seçip kütüphaneye atabilirsiniz.",
       !state.readOnly && act.length && !inArch ? h("button",{class:"btn",type:"button",onclick:()=> state.selecting ? stopSel() : (state.selecting=true, render())}, state.selecting?"Seçimi bitir":"Seç") : null,
       h("button",{class:"btn primary",type:"button",onclick:()=>productForm()},"Ürün ekle")),
-    state.products.length ? h("div",{class:"chips sticky",role:"group","aria-label":"Kategori"}, cats.map(c=>h("button",{class:"chip",type:"button","aria-pressed":String(state.filter===c),onclick:()=>{state.filter=c;render();}},
-      !["Tümü","Arşiv"].includes(c) && h("span",{class:"cat-dot",style:"background:"+catColor(c)}), c==="Arşiv"?"Kaldırılanlar":c, h("span",{class:"chip-n"},String(catCount(c)))))) : null,
-    inArch && h("p",{class:"muted",style:"margin:-4px 0 12px;font-size:.88rem"},"Kaldırılan ürünler satışta, baskı planında ve panelde görünmez; eski satış kayıtları ve kâr hesapları korunur. İsterseniz geri alabilirsiniz."),
+    state.products.length ? tabs : null,
+    act.length ? h("div",{class:"chips sticky",role:"group","aria-label":"Kategori"}, cats.map(c=>h("button",{class:"chip",type:"button","aria-pressed":String(state.filter===c),onclick:()=>{state.filter=c;render();}},
+      c!=="Tümü" && h("span",{class:"cat-dot",style:"background:"+catColor(c)}), c, h("span",{class:"chip-n"},String(catCount(c)))))) : null,
     !inArch && act.length ? stockSummary(act) : null,
     !inArch && act.length && !state.selecting ? h("div",{class:"tools"},
       h("div",{class:"seg",role:"group","aria-label":"Görünüm"}, [["liste","Liste"],["kart","Kartlar"]].map(([id,t])=>h("button",{type:"button","aria-pressed":String(state.prodView===id),onclick:()=>{ state.prodView=id; try{localStorage.setItem("otin3d-prodView",id);}catch(e){} render(); }},t))),
       state.prodView==="liste" ? (()=>{ const sl = sel("stSort",[{id:"ad",name:"↕ A-Z"},{id:"az",name:"↕ Az stok önce"},{id:"cok",name:"↕ Çok stok önce"}], state.stockSort||"ad"); sl.setAttribute("aria-label","Sıralama"); sl.addEventListener("change",()=>{ state.stockSort=sl.value; render(); }); return sl; })() : null) : null,
     !state.products.length ? emptyBox("Henüz ürün yok","Anahtarlık, çanta süsü gibi ürünlerinizi ekleyin; maliyet ve kâr otomatik hesaplanır.", h("button",{class:"btn primary",type:"button",onclick:()=>productForm()},"İlk ürünü ekle")) :
-    !list.length ? emptyBox("Burada ürün yok", inArch ? "Kaldırılan ürün yok." : "Bu kategoride ürün yok.") :
+    !list.length ? emptyBox("Burada ürün yok", act.length ? "Bu kategoride ürün yok." : "Bütün ürünler kütüphanede. Tekrar üretmek istediğinizi “Kütüphane”den üretime alın.") :
     !inArch && state.prodView==="liste" && !state.selecting ? stockList(list) : h("div",{class:"cards"}, list.map(productCard)),
     state.selecting && h("div",{class:"selbar"},
-      h("b",null, n ? n+" ürün seçildi" : "Kaldırmak istediğiniz ürünleri seçin"),
+      h("b",null, n ? n+" ürün seçildi" : "Kütüphaneye gidecek ürünleri seçin"),
       h("span",{style:"margin-left:auto"}),
       h("button",{class:"btn",type:"button",onclick:stopSel},"Vazgeç"),
-      h("button",{class:"btn primary",type:"button",disabled:!n,style:n?"background:var(--bad);border-color:var(--bad)":"",onclick:()=>archiveProducts([...state.selected])},"Kaldır")));
+      h("button",{class:"btn primary",type:"button",disabled:!n,onclick:()=>archiveProducts([...state.selected])},"Kütüphaneye at")));
 }
 // ----- stock list -----
 function stockSummary(act){
@@ -1390,30 +1394,67 @@ function stockList(list){
             h("button",{type:"button",class:"sl-cnt","aria-label":p.name+" stok sayımı",title:"Dokunun: elinizdeki adedi yazın",onclick:()=>stockCount(p)},String(st)),
             h("button",{type:"button","aria-label":p.name+" stoğu artır",onclick:()=>bumpStock(p,1)},"+")),
           st<=0 ? h("span",{class:"sl-tag out"},"Tükendi") : st<=3 ? h("span",{class:"sl-tag low"},"Azaldı") : h("span",{class:"muted small"},"adet elimde")),
-        h("div",{class:"sl-main"}, h("b",null,p.name), h("span",null,h("span",{class:"cat-tag",style:"background:"+catColor(p.category)},p.category||"Diğer"))),
+        h("div",{class:"sl-main",role:"button",tabindex:"0",title:"Ürünü aç",style:"cursor:pointer",onclick:()=>productForm(p),onkeydown:e=>{ if (e.key==="Enter") productForm(p); }}, h("b",null,p.name), h("span",null,h("span",{class:"cat-tag",style:"background:"+catColor(p.category)},p.category||"Diğer"))),
         h("div",{class:"sl-costs"},
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},NUM.format(num(p.grams))+" g")),
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},num(p.hours)>0?fmtHours(num(p.hours)):"—")),
         h("div",{class:"sl-c sl-tot"}, h("span",{class:"lbl"},"Maliyet"), h("b",{class:"mono"},TL2.format(tot)), h("span",{class:"muted small"},[num(p.extraCost)>0 && "+ ek malz. "+TL2.format(num(p.extraCost)), wear>0 && "+ makine payı "+TL2.format(wear)].filter(Boolean).join(" ")||"1 adet")))); }),
-    h("p",{class:"muted small",style:"margin:10px 2px 0"},"Maliyetler 1 adet içindir."));
+    h("p",{class:"muted small",style:"margin:10px 2px 0"},"Maliyetler 1 adet içindir. Düzenlemek veya kütüphaneye atmak için ürünün adına dokunun."));
+}
+// ----- Library: products that are not being made now; everything about them is kept so they can go back into production -----
+function viewLibrary(arch, tabs){
+  const cats = ["Tümü", ...new Set(arch.map(p=>str(p.category)||"Diğer"))]; if (!cats.includes(state.libCat)) state.libCat = "Tümü";
+  const list = arch.filter(p=>state.libCat==="Tümü" || (str(p.category)||"Diğer")===state.libCat).sort((a,b)=>num(b.archivedAt)-num(a.archivedAt));
+  const q = h("input",{class:"i",type:"search",id:"libQ",placeholder:"Kütüphanede ara…","aria-label":"Kütüphanede ara"});
+  const cards = list.map(p=>[p, libraryCard(p)]), none = h("p",{class:"muted",hidden:true},"Aramaya uyan ürün yok.");
+  q.addEventListener("input",()=>{ const k = keyOf(q.value); let n = 0; for (const [p,el] of cards){ const ok = !k || keyOf(p.name+" "+str(p.color)+" "+str(p.category)+" "+str(p.note)).includes(k); el.hidden = !ok; if (ok) n++; } none.hidden = n>0; });
+  return h("div",null,
+    head("Ürünler","Kütüphane, şu an üretmediğiniz ürünleri saklar: fotoğraf, gramlar, süre, renkler ve fiyatlar kaybolmaz. Baskı planında görünmezler. Tekrar basmak isterseniz “Üretime al”a dokunun."),
+    tabs,
+    !arch.length ? emptyBox("Kütüphane boş","Artık üretmediğiniz bir ürünü açıp “Kütüphaneye at”a dokunun. Bütün bilgileri burada durur, istediğiniz zaman tekrar üretime alırsınız.") :
+    [arch.length>5 ? h("div",{style:"margin-bottom:12px"},q) : null,
+     cats.length>2 ? h("div",{class:"chips"}, cats.map(c=>h("button",{class:"chip",type:"button","aria-pressed":String(state.libCat===c),onclick:()=>{ state.libCat=c; render(); }},
+       c!=="Tümü" && h("span",{class:"cat-dot",style:"background:"+catColor(c)}), c))) : null,
+     h("div",{class:"cards"}, cards.map(x=>x[1])), none]);
+}
+function libraryCard(p){
+  const st = soldStats(p), stock = num(p.stock), per = Math.round(num(p.perPlate)), at = num(p.archivedAt);
+  const spec = (t,v) => h("div",null,t,h("span",null,v));
+  return h("article",{class:"card lib"},
+    prodImg(p,"pimg") || h("div",{class:"pimg noimg"},icon("urun")),
+    h("div",{style:"min-width:0"},
+      h("div",{class:"muted small"},[p.category, p.material].filter(Boolean).join(" · ")), h("h3",null,p.name),
+      p.color && h("div",{class:"muted small",style:"margin-top:3px"},p.color)),
+    h("div",{class:"spec"}, spec("Maliyet",TRY.format(costOf(p))), spec("Fiyat",num(p.price)>0?TRY.format(num(p.price)):"—"),
+      per>1 ? spec("Tabla",per+" adet · "+fmtHours(per*num(p.hours))) : spec("Baskı",fmtHours(num(p.hours)))),
+    h("div",{class:"muted small"},[producedOf(p)+" üretildi", st.sold+" satıldı", at ? fmtDate(ymd(new Date(at)))+" "+new Date(at).getFullYear()+"'de kaldırıldı" : ""].filter(Boolean).join(" · ")),
+    stock>0 ? h("div",null,h("span",{class:"pill"},"Elde "+stock+" adet kaldı")) : null,
+    !state.readOnly && h("div",{class:"card-actions"},
+      h("button",{class:"btn small primary",type:"button",onclick:()=>restoreProduct(p)},"Üretime al"),
+      stock>0 && h("button",{class:"btn small",type:"button",onclick:()=>saleForm({productId:p.id, platform:"elden"})},"Sat"),
+      h("button",{class:"btn small",type:"button",onclick:()=>productForm(p)},"Bilgileri aç"),
+      h("button",{class:"btn small ghost danger",type:"button",onclick:()=>confirmDelete("“"+p.name+"” silinsin mi? Kütüphaneden de kalkar.",()=>remove("products",p.id))},"Sil")));
 }
 function archiveProducts(ids){
   const ps = ids.map(productById).filter(Boolean); if (!ps.length) return;
   const names = ps.length===1 ? "“"+ps[0].name+"”" : ps.length+" ürün";
-  openSheet("Ürünü kaldır", h("div",null,
-      h("p",{style:"margin:0 0 8px"},names+" ürün listesinden kaldırılsın mı?"),
-      ps.length>1 && h("ul",{style:"margin:0 0 8px;padding-left:18px"}, ps.map(p=>h("li",null,p.name))),
-      h("p",{class:"muted",style:"margin:0;font-size:.88rem"},"Satış, baskı planı ve panelden kalkar. Eski satış kayıtları korunur. “Kaldırılanlar” bölümünden istediğiniz zaman geri alabilirsiniz.")),
+  const left = ps.reduce((a,p)=>a+Math.max(0,num(p.stock)),0), open = state.sales.filter(s=>isOpen(s) && ids.includes(s.productId)).length;
+  openSheet("Kütüphaneye at", h("div",{style:"display:grid;gap:8px"},
+      h("p",{style:"margin:0"},names+" kütüphaneye kaldırılsın mı?"),
+      ps.length>1 && h("ul",{style:"margin:0;padding-left:18px"}, ps.map(p=>h("li",null,p.name))),
+      open>0 && h("div",{class:"notice",style:"margin:0"},open+" açık sipariş var. Kütüphanedeki ürün baskı planında görünmez; önce bunları tamamlamanız iyi olur."),
+      left>0 && h("p",{style:"margin:0"},"Elinizde "+left+" adet var. Kütüphanedeyken de satabilirsiniz."),
+      h("p",{class:"muted",style:"margin:0;font-size:.88rem"},"Baskı planından ve ürün listesinden kalkar. Fotoğraf, gramlar, süre, fiyatlar ve eski satışlar korunur. İstediğiniz zaman “Üretime al” ile geri getirirsiniz.")),
     h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
-      h("button",{class:"btn primary",type:"button",style:"background:var(--bad);border-color:var(--bad)",onclick:async()=>{
+      h("button",{class:"btn primary",type:"button",onclick:async()=>{
         closeSheet(); let ok=0;
-        for (const p of ps){ const {id,...rest}=p; if (await save("products", id, {...rest, archived:true, archivedAt:Date.now()})) ok++; }
+        for (const p0 of ps){ const p = productById(p0.id)||p0, {id,...rest}=p; if (await save("products", id, {...rest, archived:true, archivedAt:Date.now()})) ok++; }
         state.selecting=false; state.selected.clear(); render();
-        if (ok) toast(ok===1 ? "Ürün kaldırıldı" : ok+" ürün kaldırıldı"); }},"Kaldır")));
+        if (ok) toast(ok===1 ? "Kütüphaneye atıldı" : ok+" ürün kütüphaneye atıldı"); }},"Kütüphaneye at")));
 }
 async function restoreProduct(p){
-  const {id,archived,archivedAt,...rest} = p;
-  if (await save("products", id, rest)) toast("“"+p.name+"” geri alındı");
+  const {id,archived,archivedAt,...rest} = productById(p.id)||p;
+  if (await save("products", id, rest)) toast("“"+p.name+"” üretime alındı, baskı planında");
 }
 function productCard(p){
   const cost = costOf(p), m = marginOf(p);
@@ -1457,9 +1498,6 @@ function productCard(p){
             h("b",{class:"r",style:"color:"+(net>0?"var(--good)":"var(--bad)")},TRY.format(net))]; })),
       num(p.price)>0 && h("div",{class:"small mono",style:"color:"+mColor},"Türkiye fiyatında %"+PCT.format(m)+" marj"),
       p.note && h("p",{class:"muted",style:"margin:0;font-size:.85rem"},p.note)),
-    p.archived ? h("div",{class:"card-actions"},
-      h("button",{class:"btn small",type:"button",onclick:()=>restoreProduct(p)},"Geri al"),
-      h("button",{class:"btn small ghost danger",type:"button",onclick:()=>confirmDelete("“"+p.name+"” silinsin mi?",()=>remove("products",p.id))},"Sil")) :
     state.selecting ? null :
     h("div",{class:"card-actions"},
       h("button",{class:"btn small primary",type:"button",onclick:()=>saleForm({productId:p.id})},"Sipariş"),
@@ -2688,7 +2726,7 @@ function repSales(P){
       h("div",{class:"table-wrap"}, h("table",null,
         h("thead",null,h("tr",null,h("th",null,"Ürün"),h("th",{class:"num"},"Üretilen"),h("th",{class:"num"},"Satılan"),h("th",{class:"num"},"Elden"),h("th",{class:"num"},"İnternet"),h("th",{class:"num"},"Stokta"))),
         h("tbody",null, [...state.products].sort((a,b)=>(a.archived?1:0)-(b.archived?1:0) || soldStats(b).sold-soldStats(a).sold).map(p=>{ const st=soldStats(p); return h("tr",null,
-          h("td",null,h("div",{class:"row",style:"flex-wrap:nowrap;gap:10px"},prodImg(p,"pthumb"),h("span",null,p.name, p.archived && h("span",{class:"pill",style:"margin-left:6px"},"kaldırıldı")))),
+          h("td",null,h("div",{class:"row",style:"flex-wrap:nowrap;gap:10px"},prodImg(p,"pthumb"),h("span",null,p.name, p.archived && h("span",{class:"pill",style:"margin-left:6px"},"kütüphanede")))),
           h("td",{class:"num mono"},producedOf(p)), h("td",{class:"num mono"},st.sold), h("td",{class:"num mono"},st.elden), h("td",{class:"num mono"},st.online),
           h("td",{class:"num mono",style:num(p.stock)<0?"color:var(--bad)":null},num(p.stock))); }))))));
 }
@@ -2965,7 +3003,7 @@ function productForm(p, preset){
   const d = {...(preset||{}), ...(p||{})};
   const f = {
     name: inp("pName", d.name, {required:true, placeholder:"ör. Kedi kulaklı anahtarlık"}),
-    category: sel("pCat", [...allCategories(), {id:"__new", name:"+ Yeni kategori ekle…"}], d.category||(state.filter&&!["Tümü","Arşiv"].includes(state.filter)?state.filter:"Anahtarlık")),
+    category: sel("pCat", [...allCategories(), {id:"__new", name:"+ Yeni kategori ekle…"}], d.category||(state.filter&&state.filter!=="Tümü"?state.filter:"Anahtarlık")),
     material: sel("pMat", MATERIALS, d.material||"PLA"),
     color: inp("pColor", d.color, {placeholder:"ör. Pastel pembe"}),
     grams: inp("pGrams", "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 12"}),
@@ -3291,7 +3329,7 @@ function productForm(p, preset){
   showTab(ftab);
   openSheet(p?"Ürünü düzenle":"Yeni ürün", form,
     h("div",{class:"sheet-foot"},
-      p && !p.archived && h("button",{class:"btn ghost danger left",type:"button",onclick:()=>{ closeSheet(); archiveProducts([p.id]); }},"Kaldır"),
+      p && !p.archived && h("button",{class:"btn ghost danger left",type:"button",onclick:()=>{ closeSheet(); archiveProducts([p.id]); }},"Kütüphaneye at"),
       h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
       h("button",{class:"btn primary",type:"button",onclick:()=>form.requestSubmit()},"Kaydet")));
 }
@@ -3364,7 +3402,7 @@ ${f.platform.value==="etsy" ? "Bu bir Etsy ilanı ve alıcılar yurt dışında:
 function saleForm(s){
   const isEdit = !!(s && s.id);
   const d = {date:today(), platform:"instagram", qty:1, ...(s||{})};
-  const prodOpts = [{id:"",name:"— Ürün seçin —"}, ...state.products.filter(x=>!x.archived||x.id===d.productId).sort((a,b)=>str(a.name).localeCompare(str(b.name),"tr")).map(x=>({id:x.id,name:x.name}))];
+  const prodOpts = [{id:"",name:"— Ürün seçin —"}, ...state.products.filter(x=>!x.archived||num(x.stock)>0||x.id===d.productId).sort((a,b)=>str(a.name).localeCompare(str(b.name),"tr")).map(x=>({id:x.id,name:x.name+(x.archived?" (kütüphane)":"")}))];
   const f = {
     product: sel("sProd", prodOpts, d.productId||""),
     qty: inp("sQty", d.qty, {type:"number",min:"1",step:"1",inputmode:"numeric"}),

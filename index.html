@@ -446,7 +446,7 @@ body:has(.overlay) .upd-bar{display:none}
 .chart{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:var(--gap,8px);align-items:end;height:200px;padding-top:6px}
 .chart .bcol{display:grid;grid-template-rows:1fr auto;gap:6px;height:100%;min-width:0;text-align:center}
 .chart .bwrap{display:flex;align-items:flex-end;justify-content:center;height:100%;min-height:0;min-width:0;position:relative;border-bottom:1px solid var(--line)}
-.chart .stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:stretch;flex:0 0 auto;width:80%;max-width:34px;max-height:100%;border-radius:7px 7px 3px 3px;overflow:hidden;background:var(--surface-2)}
+.chart .stack{display:flex;gap:0;flex-direction:column-reverse;justify-content:flex-start;align-items:stretch;flex:0 0 auto;width:80%;max-width:34px;max-height:100%;border-radius:7px 7px 3px 3px;overflow:hidden;background:var(--surface-2)}
 .chart .stack i{box-shadow:inset 0 0 0 1px var(--edge);display:block;min-height:0}
 .chart small{font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:visible;display:flex;justify-content:center;min-height:1.1em}
 .chart .bcol.cur small{color:var(--ink);font-weight:700}
@@ -569,7 +569,7 @@ const NAV = [
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 // Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
-const APP_VERSION = "otin3d-v2-17"; // must equal CACHE in sw.js
+const APP_VERSION = "otin3d-v2-18"; // must equal CACHE in sw.js
 const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
 const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
@@ -597,7 +597,7 @@ const DEFAULT_FEES = {
 
 // ---------- state ----------
 const state = {
-  products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[], prints:[], trash:[],
+  products:[], posts:[], sales:[], ideas:[], filaments:[], customers:[], filamentBuys:[], prints:[], expenses:[], trash:[],
   repTab:"satis", prodView:(()=>{ try{ return localStorage.getItem("otin3d-prodView")||"liste"; }catch(e){ return "liste"; } })(), stockSort:"ad", repPeriod:"ay", repOffset:0,
   settings:{filamentKg:650, hourCost:0, shopName:"Katman Stüdyo", targetStock:10, deadline:"2026-12-26", filamentLow:200, fees:JSON.parse(JSON.stringify(DEFAULT_FEES))},
   loaded:{}, mode:"loading", readOnly:false,
@@ -608,7 +608,7 @@ let db = null, sample = null;
 let sampleState = "pending"; // pending | ready | off
 
 // ---------- helpers ----------
-const MONEY_IDS = /^(pPrice|sPrice|buPrice|buExtra|flPrice|idPrice|pTarget|stKg|nsPrice|pGrams|flGrams|flSpool|buSpool|fuG|idGrams|cgG)/;
+const MONEY_IDS = /^(pPrice|sPrice|buPrice|buExtra|flPrice|idPrice|pTarget|stKg|nsPrice|pGrams|flGrams|flSpool|buSpool|fuG|idGrams|cgG|exAmt)/;
 document.addEventListener("input",e=>{ const el = e.target; if (!el.dataset || el.dataset.dec==null) return;
   const v = el.value.replace(/[^0-9.,]/g,""); if (v!==el.value) el.value = v; },true);
 // "1.250" in a money or gram field means 1250, not 1,25 (slicers print 2 decimals)
@@ -774,7 +774,7 @@ function toast(msg){
 }
 
 // ---------- data layer ----------
-const COLS = ["products","posts","sales","ideas","filaments","customers","filamentBuys","prints","trash"];
+const COLS = ["products","posts","sales","ideas","filaments","customers","filamentBuys","prints","expenses","trash"];
 let localSeq = 0;
 async function save(col, id, data){
   const body = JSON.parse(JSON.stringify(data));
@@ -857,7 +857,7 @@ function restoreFromFile(){
     try{ data = JSON.parse(await file.text()); }catch{ toast("Dosya okunamadı. Panelden indirdiğiniz .json yedeğini seçin."); return; }
     if (!data || data.app!=="Katman Stüdyo" || typeof data.collections!=="object"){ toast("Bu dosya bir Katman Stüdyo yedeği değil."); return; }
     const counts = COLS.map(c=>[c, Array.isArray(data.collections[c]) ? data.collections[c].length : 0]);
-    const names = {products:"ürün",sales:"sipariş",posts:"gönderi",ideas:"fikir",filaments:"makara",customers:"müşteri notu",filamentBuys:"filament alımı",prints:"üretim kaydı",trash:"çöp kutusu kaydı"};
+    const names = {products:"ürün",sales:"sipariş",posts:"gönderi",ideas:"fikir",filaments:"makara",customers:"müşteri notu",filamentBuys:"filament alımı",prints:"üretim kaydı",expenses:"gider",trash:"çöp kutusu kaydı"};
     const when = data.createdAt ? new Date(data.createdAt).toLocaleString("tr-TR") : "?";
     openSheet("Yedekten geri yükle", h("div",{style:"display:grid;gap:10px"},
         h("p",{style:"margin:0"},"Yedek tarihi: "+when),
@@ -1147,6 +1147,7 @@ function viewPanel(){
   const revenue = monthSales.reduce((a,s)=>a+saleGross(s),0), prevRev = prevSales.reduce((a,s)=>a+saleGross(s),0);
   const units = monthSales.reduce((a,s)=>a+num(s.qty),0);
   const profit = monthSales.reduce((a,s)=>a+saleNet(s),0), prevProfit = prevSales.reduce((a,s)=>a+saleNet(s),0);
+  const monthExp = expenseTotal(state.expenses.filter(x=>str(x.date).startsWith(monthKey)));
   const in7 = ymd(addDays(now,7));
   const upcoming = state.posts.filter(p=>p.date>=t && p.date<=in7).sort((a,b)=>a.date.localeCompare(b.date));
   const lowStock = activeProducts().filter(p=>num(p.stock)<=3).sort((a,b)=>num(a.stock)-num(b.stock));
@@ -1172,7 +1173,7 @@ function viewPanel(){
         h("button",{class:"btn primary",type:"button",onclick:()=>saleForm()},"Sipariş kaydet"))),
     h("div",{class:"kpis"},
       kpi("Bu ay ciro", TRY.format(revenue), h("span",null,deltaEl(revenue,prevRev)||"", deltaEl(revenue,prevRev)?" geçen aya göre":monthSales.length+" sipariş")),
-      kpi("Net kâr", TRY.format(profit), h("span",null,deltaEl(profit,prevProfit)||"", deltaEl(profit,prevProfit)?" geçen aya göre":"kesintiler düşülmüş")),
+      kpi("Net kâr", TRY.format(profit), monthExp>0 ? "giderlerden sonra "+TRY.format(rnd(profit-monthExp,2)) : h("span",null,deltaEl(profit,prevProfit)||"", deltaEl(profit,prevProfit)?" geçen aya göre":"kesintiler düşülmüş")),
       kpi("Açık sipariş", NUM.format(openOrders.length), readyShip ? readyShip+" tanesi kargoya hazır" : "teslim edilmemiş"),
       kpi("Satılan adet", NUM.format(units), MONTHS[now.getMonth()]+" ayı")),
     h("section",{class:"panel",style:"margin-bottom:16px"},
@@ -1606,15 +1607,21 @@ function printEntry(p, qty, date, kind){
   return {date:date||today(), at:Date.now(), productId:p.id, name:p.name, qty, hours:qty*num(p.hours), grams:qty*num(p.grams),
     filamentCost:qty*num(p.grams)/1000*kgPriceOf(p), colors:cs.parts.map(c=>({color:c.color, grams:c.grams*qty, ...(c.spoolId?{spoolId:c.spoolId}:{})})), est:cs.est, kind:kind||"tabla"};
 }
-// Which spool gives how much: the chosen spool, else the first spool of that color with grams left.
-// Colors that share a spool are summed first, so no deduction overwrites another.
+// Which spool gives how much: the chosen spool first; when it runs out, the other spools of that color.
 function filamentPlan(e){
-  const use = new Map();
+  const use = new Map(), left = new Map(); let short = 0;
+  const leftOf = f => left.has(f.id) ? left.get(f.id) : Math.max(0,num(f.grams));
   for (const c of e.colors){
-    const same = filamentsOfColor(c.color), fl = spoolById(c.spoolId) || same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
-    use.set(fl.id, (use.get(fl.id)||0)+num(c.grams));
+    const chosen = spoolById(c.spoolId);
+    const list = [...new Set([chosen, ...filamentsOfColor(c.color), ...(chosen ? filamentsOfColor(spoolColor(chosen)) : [])])].filter(Boolean);
+    if (!list.length) continue;
+    let need = num(c.grams);
+    for (const f of list){ if (need<=0) break;
+      const g = Math.min(need, leftOf(f)); if (g<=0) continue;
+      use.set(f.id, (use.get(f.id)||0)+g); left.set(f.id, leftOf(f)-g); need -= g; }
+    if (need>0.01) short += need;
   }
-  return [...use].map(([id,g])=>({id, g:rnd(Math.min(g, Math.max(0,num(spoolById(id).grams))),3)})).filter(x=>x.g>0);
+  return {used:[...use].map(([id,g])=>({id, g:rnd(g,3)})).filter(x=>x.g>0), short};
 }
 async function moveFilament(used, sign){
   for (const u of used||[]){ const fl = spoolById(u.id); if (!fl) continue;
@@ -1623,9 +1630,11 @@ async function moveFilament(used, sign){
 async function logPrint(p, qty, kind, date){
   if (!p || !(qty>0)) return false;
   const e = printEntry(p, qty, date||today(), kind);
-  if (state.settings.autoFilament!==false){ const used = filamentPlan(e); if (used.length) e.used = used; }
+  let short = 0;
+  if (state.settings.autoFilament!==false){ const pl = filamentPlan(e); if (pl.used.length) e.used = pl.used; short = pl.short; }
   if (!(await save("prints", null, e))) return false;
   await moveFilament(e.used, -1);
+  if (short>0) toast("Makarada "+NUM.format(short)+" g eksik kaldı. Filament stoğunu kontrol edin.");
   return true;
 }
 const kwhPrice = () => num(state.settings.kwhPrice)>0 ? num(state.settings.kwhPrice) : 4;
@@ -1958,7 +1967,8 @@ function newSheet(){
     it("siparis","Sipariş","İnternetten gelen siparişi kaydet",()=>saleForm()),
     it("urun","Elden satış","Elden verdiğiniz ürünü kaydet",()=>saleForm({platform:"elden"})),
     it("urun","Ürün","Kataloğa yeni ürün ekle",()=>productForm()),
-    it("filament","Filament alımı","Marka, renk, adet, fiyat",()=>buyForm())), null);
+    it("filament","Filament alımı","Marka, renk, adet, fiyat",()=>buyForm()),
+    it("rapor","Gider","Kargo, paket, yedek parça gibi masraflar",()=>expenseForm())), null);
 }
 async function copyText(t){
   try{ await navigator.clipboard.writeText(t); toast("Kopyalandı"); }
@@ -2126,7 +2136,7 @@ function periodRange(kind, off){
   // "Tümü": from the first record until today (previous period is empty, so no comparison).
   if (off<0) return {from:"9999-12-30", to:"9999-12-30", label:""};
   const t = today();
-  const ds = [...state.prints, ...state.sales, ...(state.filamentBuys||[])].map(x=>str(x.date)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  const ds = [...state.prints, ...state.sales, ...(state.filamentBuys||[]), ...state.expenses].map(x=>str(x.date)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   const from = ds.length && ds[0] < t ? ds[0] : t, to = ds.length && ds[ds.length-1] > t ? ds[ds.length-1] : t;
   return {from, to, label:"Başlangıçtan beri"};
 }
@@ -2394,7 +2404,7 @@ function legend(items){ return h("div",{class:"legend"}, items.map(([color,name]
 function periodBar(){
   const kind = state.repPeriod, off = state.repOffset, pr = periodRange(kind, off);
   return {pr, kind, off, el: h("div",{class:"rep-bar"},
-    h("div",{class:"seg",role:"group","aria-label":"Rapor türü"}, [["satis","Satış"],["filament","Filament"],["elektrik","Elektrik"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(state.repTab===id),onclick:()=>{ state.repTab=id; render(); }},n))),
+    h("div",{class:"seg",role:"group","aria-label":"Rapor türü"}, [["satis","Satış"],["filament","Filament"],["elektrik","Elektrik"],["gider","Gider"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(state.repTab===id),onclick:()=>{ state.repTab=id; render(); }},n))),
     h("div",{class:"row",style:"gap:10px"},
       h("div",{class:"seg",role:"group","aria-label":"Dönem"}, [["hafta","Hafta"],["ay","Ay"],["yil","Yıl"],["tumu","Tümü"]].map(([id,n])=>h("button",{type:"button","aria-pressed":String(kind===id),onclick:()=>{ state.repPeriod=id; state.repOffset=0; render(); }},n))),
       kind==="tumu" ? h("div",{class:"pnav"},h("b",null,pr.label)) : h("div",{class:"pnav"},
@@ -2405,12 +2415,14 @@ function periodBar(){
 const periodWord = k => k==="hafta" ? "geçen haftaya" : k==="ay" ? "geçen aya" : "geçen yıla";
 function viewReport(){
   const P = periodBar();
-  const actions = state.repTab!=="satis" && !state.readOnly ? h("button",{class:"btn",type:"button",onclick:()=>printForm()},"+ Üretim ekle") : null;
+  const prod = state.repTab==="filament" || state.repTab==="elektrik";
+  const actions = state.readOnly ? null : state.repTab==="gider" ? h("button",{class:"btn primary",type:"button",onclick:()=>expenseForm()},"+ Gider ekle") : prod ? h("button",{class:"btn",type:"button",onclick:()=>printForm()},"+ Üretim ekle") : null;
   const desc = {satis:"Ciro, net kâr, kanallar ve ürünler. İptal edilen siparişler sayılmaz.",
     filament:"Hangi renkten ne kadar filament kullandınız ve hangi ürünlerde. Üretim kayıtlarından otomatik hesaplanır.",
-    elektrik:"Yazıcı ne kadar çalıştı, ne kadar elektrik harcadı. Ürünlerin baskı süresinden otomatik hesaplanır."}[state.repTab] || "";
-  const body = state.repTab==="filament" ? repFilament(P) : state.repTab==="elektrik" ? repPower(P) : repSales(P);
-  return h("div",null, head("Raporlar", desc, actions), P.el, state.repTab!=="satis" ? printCostCard(P) : null, body);
+    elektrik:"Yazıcı ne kadar çalıştı, ne kadar elektrik harcadı. Ürünlerin baskı süresinden otomatik hesaplanır.",
+    gider:"Ürün maliyetine girmeyen masraflar: kargo, paket, yedek parça gibi. Net kârdan düşülünce elinize kalanı gösterir."}[state.repTab] || "";
+  const body = state.repTab==="filament" ? repFilament(P) : state.repTab==="elektrik" ? repPower(P) : state.repTab==="gider" ? repExpenses(P) : repSales(P);
+  return h("div",null, head("Raporlar", desc, actions), P.el, prod ? printCostCard(P) : null, body);
 }
 // "Basma bedeli": filament + electricity spent on production in the period, total and per product.
 // Filament and electricity cost per product in whole kuruş; totals are the sum of the rows shown.
@@ -2566,12 +2578,60 @@ function printForm(){
     h("button",{type:"submit",hidden:true}));
   openSheet("Üretim ekle", form, h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"), h("button",{class:"btn primary",type:"button",onclick:()=>form.requestSubmit()},"Kaydet")));
 }
+// ----- Expenses: costs that are not part of a product's cost -----
+const EXPENSE_CATS = ["Kargo","Paketleme","Yedek parça","Malzeme","Reklam","Diğer"];
+const EXPENSE_COLORS = {"Kargo":"#9fc2e6","Paketleme":"#e8cf8f","Yedek parça":"#b7a9e0","Malzeme":"#f2b8a2","Reklam":"#e6a6c0","Diğer":"#a9b3b0"};
+const expenseList = pr => state.expenses.filter(x=>inRange(x.date, pr));
+const expenseTotal = list => rnd(list.reduce((a,x)=>a+num(x.amount),0),2);
+function expenseForm(x0){
+  const isEdit = !!(x0 && x0.id), d = {date:today(), cat:"Kargo", ...(x0||{})};
+  const f = {
+    amt: inp("exAmt", d.amount, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 85,50"}),
+    cat: sel("exCat", EXPENSE_CATS, EXPENSE_CATS.includes(d.cat)?d.cat:"Diğer"),
+    date: inp("exDate", d.date, {type:"date"}),
+    note: inp("exNote", d.note, {placeholder:"ör. 10 adet kargo poşeti"})
+  };
+  const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
+      const amount = rnd(num(f.amt.value),2); if (!(amount>0)){ f.amt.focus(); toast("Tutarı yazın"); return; }
+      const {id:_x,...prev} = x0||{};
+      if (await save("expenses", isEdit?x0.id:null, {...prev, amount, cat:f.cat.value, date:f.date.value||today(), note:f.note.value.trim(), createdAt:num(prev.createdAt)||Date.now()})){ closeSheet(); toast(isEdit?"Gider güncellendi":"Gider kaydedildi"); } }},
+    field("Tutar (₺)",f.amt), field("Tür",f.cat), field("Tarih",f.date), field("Not",f.note),
+    h("div",{class:"full note-soft"},"Filament ve elektriği buraya yazmayın, ürün maliyetinde zaten var. Üründeki “Ek malzeme”ye eklediğiniz halka veya paketi de yazmayın; iki kez düşülür."),
+    h("button",{type:"submit",hidden:true}));
+  openSheet(isEdit?"Gideri düzenle":"Gider ekle", form, h("div",{class:"sheet-foot"},
+    isEdit && h("button",{class:"btn ghost danger left",type:"button",onclick:()=>confirmDelete("Bu gider kaydı silinsin mi?",()=>remove("expenses",x0.id))},"Sil"),
+    h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
+    h("button",{class:"btn primary",type:"button",onclick:()=>form.requestSubmit()},"Kaydet")));
+}
+function repExpenses(P){
+  const list = expenseList(P.pr).sort((a,b)=>str(b.date).localeCompare(str(a.date)) || num(b.createdAt)-num(a.createdAt));
+  const total = expenseTotal(list), net = rnd(state.sales.filter(s=>isLive(s) && inRange(s.date,P.pr)).reduce((a,s)=>a+saleNet(s),0),2);
+  if (!list.length) return emptyBox("Bu dönemde gider yok","Kargo, paket, nozul gibi masrafları ekleyin; net kârdan düşülüp elinize kalan görünür.", !state.readOnly && h("button",{class:"btn primary",type:"button",onclick:()=>expenseForm()},"Gider ekle"));
+  const catOf = x => EXPENSE_CATS.includes(x.cat) ? x.cat : "Diğer";
+  const cats = EXPENSE_CATS.map(c=>({c, v:expenseTotal(list.filter(x=>catOf(x)===c))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const cols = repBuckets(P.kind, P.pr).map(b=>({...b, parts:cats.map(k=>({v:expenseTotal(list.filter(x=>catOf(x)===k.c && inRange(x.date,b))), color:EXPENSE_COLORS[k.c], name:k.c}))}));
+  return h("div",null,
+    h("div",{class:"kpis"},
+      kpi("Toplam gider", TRY.format(total), list.length+" kayıt"),
+      kpi("Net kâr", TRY.format(net), "satışlardan, giderler hariç"),
+      kpi("Giderlerden sonra", h("span",{style:net-total<0?"color:var(--bad)":null},TRY.format(rnd(net-total,2))), "net kâr − giderler"),
+      kpi("En büyük kalem", cats[0].c, TRY.format(cats[0].v)+" · %"+PCT.format(cats[0].v/total*100))),
+    h("section",{class:"panel",style:"margin-bottom:16px"},
+      h("div",{class:"sec-head"}, h("h3",null,"Giderler"), h("span",{class:"muted small"},P.pr.label)),
+      stackChart(cols, v=>TRY.format(v)), h("div",{style:"margin-top:10px"}, legend(cats.map(k=>[EXPENSE_COLORS[k.c], k.c+" "+TRY.format(k.v)])))),
+    h("section",{class:"panel",style:"margin-bottom:16px"}, h("h3",null,"Kayıtlar"),
+      h("div",{class:"list"}, list.map(x=>h("div",{class:"row",style:"justify-content:space-between;gap:10px;flex-wrap:nowrap;padding:8px 0;border-bottom:1px solid var(--line)"},
+        h("div",{style:"min-width:0"}, h("b",null,catOf(x)), h("div",{class:"muted small",style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, fmtDate(x.date)+(x.note?" · "+x.note:""))),
+        h("div",{class:"row",style:"gap:8px;flex-wrap:nowrap"}, h("b",{class:"mono"},TRY.format(num(x.amount))),
+          !state.readOnly && h("button",{class:"btn small ghost",type:"button",onclick:()=>expenseForm(x)},"Düzenle")))))));
+}
 function repSales(P){
   const prevPr = periodRange(P.kind, P.off-1);
   const of = r => state.sales.filter(s=>isLive(s) && inRange(s.date, r));
   const ms = of(P.pr), ps = of(prevPr);
   const sum = (arr,f) => arr.reduce((a,s)=>a+f(s),0);
   const rev = sum(ms,saleGross), net = sum(ms,saleNet), fee = sum(ms,saleFee), units = sum(ms,s=>num(s.qty));
+  const exp = expenseTotal(expenseList(P.pr));
   const pRev = sum(ps,saleGross), pNet = sum(ps,saleNet);
   const basket = ms.length ? rev/ms.length : 0;
   const pr = state.prints.filter(e=>inRange(e.date, P.pr));
@@ -2593,6 +2653,8 @@ function repSales(P){
     h("div",{class:"kpis"},
       kpi("Ciro", TRY.format(rev), h("span",null,deltaEl(rev,pRev)||"", deltaEl(rev,pRev)?" "+pw+" göre":ms.length+" sipariş")),
       kpi("Net kâr", TRY.format(net), h("span",null,deltaEl(net,pNet)||"", deltaEl(net,pNet)?" "+pw+" göre":"kesinti: "+TRY.format(fee))),
+      kpi("Giderler", TRY.format(exp), expenseList(P.pr).length ? expenseList(P.pr).length+" kayıt" : "kargo, paket, yedek parça…"),
+      kpi("Giderlerden sonra", h("span",{style:net-exp<0?"color:var(--bad)":null},TRY.format(rnd(net-exp,2))), "net kâr − giderler"),
       kpi("Sipariş / adet", ms.length+" / "+units, "ortalama sepet "+TRY.format(basket)),
       kpi("Üretim gideri", TRY.format(prodCost), "filament + elektrik"),
       kpi("Filament alımı", TRY.format(buyTot), buys.reduce((a,b)=>a+num(b.qty),0)+" makara · stok yatırımı")),
@@ -2632,12 +2694,13 @@ function repSales(P){
 }
 
 // ----- Recycle bin -----
-const TRASH_TYPES = {sales:"Sipariş", products:"Ürün", ideas:"Fikir", filaments:"Makara", filamentBuys:"Filament alımı", customers:"Müşteri notu", prints:"Üretim kaydı", posts:"Gönderi"};
+const TRASH_TYPES = {sales:"Sipariş", products:"Ürün", ideas:"Fikir", filaments:"Makara", filamentBuys:"Filament alımı", customers:"Müşteri notu", prints:"Üretim kaydı", expenses:"Gider", posts:"Gönderi"};
 const TRASH_DAYS = 30;
 function trashTitle(t){
   const d = t.data || {};
   if (t.col==="sales"){ const p = productById(d.productId); return (p ? p.name : (d.productName||"Sipariş"))+" × "+num(d.qty)+(d.customer ? " · "+d.customer : ""); }
   if (t.col==="filamentBuys") return [d.brand, d.color].filter(Boolean).join(" ")+" · "+num(d.qty)+" makara";
+  if (t.col==="expenses") return str(d.cat)+" · "+TRY.format(num(d.amount))+(d.note ? " · "+d.note : "");
   if (t.col==="prints") return str(d.name)+" × "+num(d.qty)+" ("+fmtDate(d.date)+")";
   return str(d.name || d.title || d.customer || d.caption).slice(0,80) || "Kayıt";
 }
@@ -2912,7 +2975,7 @@ function productForm(p, preset){
     priceDolap: inp("pPriceDolap", d.priceDolap||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     priceShopier: inp("pPriceShopier", d.priceShopier||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     price: inp("pPrice", d.price, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 120"}),
-    stock: inp("pStock", d.stock==null?10:d.stock, {type:"number",step:"1",inputmode:"numeric"}),
+    stock: inp("pStock", d.stock==null?0:d.stock, {type:"number",step:"1",inputmode:"numeric"}),
     produced: inp("pProd", p ? producedOf(p) : "", {type:"number",min:"0",step:"1",inputmode:"numeric",placeholder:"ör. 20"}),
     perPlate: inp("pPer", d.perPlate||"", {type:"number",min:"1",step:"1",inputmode:"numeric",placeholder:"ör. 7"}),
     note: h("textarea",{class:"i",id:"pNote",placeholder:"Ölçü, kişiselleştirme seçenekleri, baskı ayarı…"})

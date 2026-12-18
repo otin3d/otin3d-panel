@@ -569,7 +569,7 @@ const NAV = [
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 // Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
-const APP_VERSION = "otin3d-v2-15"; // must equal CACHE in sw.js
+const APP_VERSION = "otin3d-v2-16"; // must equal CACHE in sw.js
 const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
 const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
@@ -2889,7 +2889,7 @@ function productForm(p, preset){
     f.category.value = val; lastCat = val; newCat.value = ""; newCatBox.hidden = true; return val; };
   newCat.addEventListener("keydown",e=>{ if (e.key==="Enter"){ e.preventDefault(); addCat(); } });
   f.category.addEventListener("change",()=>{ if (f.category.value==="__new"){ newCatBox.hidden=false; newCat.focus(); } else { lastCat=f.category.value; newCatBox.hidden=true; } });
-  // Entry mode: values for 1 piece, or for the whole plate (divided by "Tablaya sığan adet" on save).
+  // Two separate sets of numbers: printing 1 piece alone, and printing the full plate. The product cost uses the plate when it is filled in.
   const r2 = v => rnd(v,4), r6 = v => rnd(v,6);
   const per0 = Math.max(0, Math.round(num(d.perPlate)));
   let mode = d.entryMode==="plate" && per0>0 ? "plate" : "unit";
@@ -2900,10 +2900,17 @@ function productForm(p, preset){
   const perNow = () => Math.max(0, Math.round(num(f.perPlate.value)));
   const gLbl = h("span"), hLbl = h("span"), cgTitle = h("b"), modeNote = h("p",{class:"muted full",style:"margin:-4px 0 0;font-size:.8rem"});
   const hOut = h("span",{class:"muted small"});
-  const updHOut = () => { const v = num(f.hours.value); hOut.textContent = v>0 && mode==="plate" && perNow()>0 ? "1 adet "+fmtHours(v/perNow()) : "Dilimleyicide yazan süre"; };
+  const updHOut = () => { const v = num(f.hours.value); const ph = mode==="unit" && perNow()>0 ? num(vals.plate.hours)/perNow() : 0;
+    hOut.textContent = v>0 && mode==="plate" && perNow()>0 ? "1 adet "+fmtHours(v/perNow()) : ph>0 ? "Tam tablada adet başı "+fmtHours(ph) : "Dilimleyicide yazan süre"; };
   // Grams per filament color — feeds the color report. Max 4 colors (Snapmaker U1 has 4 heads).
   const MAX_COLORS = 4;
   const cgRows = [];
+  const vals = {unit:{grams:"",hours:""}, plate:{grams:"",hours:""}};   // per-color grams live on each row: r.v
+  const stash = () => { vals[mode] = {grams:f.grams.value, hours:f.hours.value}; for (const r of cgRows) r.v[mode] = r.g.value; };
+  const dataOf = m => { stash(); const cs = cgRows.map(r=>({color:normColor(r.c.value.trim()), spoolId:r.spoolId, raw:num(r.v[m])})).filter(x=>x.raw>0);
+    return {colors:cs, grams: cs.length ? rnd(cs.reduce((a,x)=>a+x.raw,0),4) : num(vals[m].grams), hours:num(vals[m].hours)}; };
+  const has = m => { const v = dataOf(m); return v.grams>0 || v.hours>0; };
+  const source = () => has("plate") && perNow()>0 ? "plate" : "unit";
   const colorOpts = [...new Set([...state.filaments.map(x=>normColor(str(x.color)||str(x.name).replace(/\s*(PLA|PETG|ABS|TPU|ASA)\b.*$/i,""))), "Beyaz","Siyah","Kırmızı","Sarı","Mavi","Yeşil","Turuncu","Mor","Pembe","Gri","Kahverengi","Altın","Gümüş"].filter(Boolean))];
   const dl = h("datalist",{id:"cgColors"}, colorOpts.map(c=>h("option",{value:c})));
   const cgWrap = h("div",{style:"display:grid;gap:6px"}), cgSum = h("span",{class:"cg-sum"});
@@ -2911,7 +2918,7 @@ function productForm(p, preset){
   const updCg = () => { const t = cgRows.reduce((a,r)=>a+num(r.g.value),0);
     addBtn.hidden = cgRows.length>=MAX_COLORS;
     if (t>0){ f.grams.value = decStr(r2(t)); f.grams.readOnly = true; }
-    else f.grams.readOnly = false;
+    else { if (f.grams.readOnly) f.grams.value = ""; f.grams.readOnly = false; }
     const per = perNow();
     cgSum.textContent = t>0
       ? "Toplam "+NUM.format(r2(t))+" g (renklerden hesaplandı)"+(mode==="plate" && per>0 ? " · 1 adet "+NUM.format(r2(t/per))+" g" : "")
@@ -2955,7 +2962,7 @@ function productForm(p, preset){
           pick.value = id; newBox.hidden = true; drawPick(); updCg(); toast("Makara stoğa eklendi"); }},"Ekle"),
         h("button",{class:"btn small ghost",type:"button",onclick:()=>{ newBox.hidden = true; pick.value = ""; drawPick(); updCg(); }},"Vazgeç")));
     const row = h("div",{class:"cg-item"}, h("div",{class:"cg-row"}, dot, h("div",{class:"cg-pick"}, pick, c), g, h("button",{class:"btn small ghost",type:"button","aria-label":"Rengi sil",onclick:()=>{ cgRows.splice(cgRows.indexOf(r),1); row.remove(); updCg(); }},"✕")), info, newBox);
-    const r = {c, g, row, dot, pick, info, get spoolId(){ return spoolById(pick.value) ? pick.value : ""; }};
+    const r = {v:{unit:"",plate:""}, c, g, row, dot, pick, info, get spoolId(){ return spoolById(pick.value) ? pick.value : ""; }};
     const drawPick = () => { const sp = spoolById(pick.value);
       c.hidden = !!sp || pick.value==="__new" || (spools.length>0 && pick.value==="");
       if (sp){ c.value = spoolColor(sp); dot.style.background = sp.hex && /^#[0-9a-f]{6}$/i.test(sp.hex) ? sp.hex : colorOf(c.value); }
@@ -2979,6 +2986,13 @@ function productForm(p, preset){
     : Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams.map(x=>({color:x.color, spoolId:x.spoolId, grams:num(x.grams)>0 ? r2(num(x.grams)*k0) : ""}))
     : colorNames(d).map(n=>({color:n, grams:""}));
   cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color)==="Belirtilmemiş"?"":normColor(x.color), x.grams, x.spoolId || (Array.isArray(d.colorGrams) && (d.colorGrams.find(y=>normColor(y.color)===normColor(x.color))||{}).spoolId)));
+  if (mode==="plate"){   // the other set: values typed for printing a single piece
+    vals.unit = {grams:num(d.singleGrams)>0?decStr(d.singleGrams):"", hours:num(d.singleHours)>0?String(d.singleHours):""};
+    for (const x of Array.isArray(d.singleColorGrams) ? d.singleColorGrams : []){
+      const hit = () => cgRows.find(r=>!r.v.unit && (x.spoolId ? r.spoolId===x.spoolId : keyOf(normColor(r.c.value))===keyOf(normColor(x.color))));
+      if (!hit()) addCg(x.color,"",x.spoolId);
+      const r = hit(); if (r) r.v.unit = decStr(x.grams); }
+  }
   // Colors typed on the Temel tab appear here as rows; at least one empty row is always shown.
   const synced = new Set(p ? colorNames(d).map(keyOf) : []);   // each name is added once; a deleted row stays deleted
   const syncCg = () => {
@@ -2996,24 +3010,34 @@ function productForm(p, preset){
     gLbl.textContent = pl ? "Toplam filament (gram, tam tabla)" : "Filament (gram, 1 adet)";
     hLbl.textContent = pl ? "Baskı süresi (tam tabla)" : "Baskı süresi (1 adet)";
     cgTitle.textContent = pl ? "Renkler ve gramları (tam tabla)" : "Renkler ve gramları (1 adet)";
-    modeNote.textContent = pl ? (perNow()>0 ? "Dilimleyicideki tam tabla değerlerini yazın; panel "+perNow()+" adede bölüp 1 adetlik maliyeti kendisi hesaplar." : "Önce “Tablaya sığan adet”i yazın.")
-      : "1 adet için gram ve süreyi yazın.";
+    modeNote.textContent = pl ? (perNow()>0 ? "Dilimleyicide "+perNow()+" adetlik tam tabla için yazan gram ve süreyi girin. Ürün maliyeti buradan, "+perNow()+" adede bölünerek hesaplanır." : "Önce “Tablaya sığan adet”i yazın.")
+      : has("plate") && perNow()>0 ? "Tek başına 1 adet basınca yazan gram ve süreyi girin. Tam tabla dolu olduğu için ürün maliyeti oradan hesaplanır; burası karşılaştırma içindir."
+      : "Tek başına 1 adet basınca yazan gram ve süreyi girin.";
+    const o = dataOf(pl?"unit":"plate"), per = perNow();   // empty boxes hint at the value implied by the other set
+    const guess = v => v>0 && per>0 ? "≈"+NUM.format(pl ? v*per : v/per) : "";
+    cgRows.forEach(r=>{ r.g.placeholder = guess(num(r.v[pl?"unit":"plate"])) || "gram"; });
+    f.grams.placeholder = guess(o.grams) || "ör. 12";
     segBtns.forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.m===mode)));
     cgRows.forEach(r=>r.drawInfo && r.drawInfo()); updHOut(); updCg();
   };
-  const setMode = m => { if (m===mode) return;
+  const setMode = (m, move) => { if (m===mode) return;
     if (m==="plate" && !(perNow()>0)){ toast("Önce “Tablaya sığan adet”i yazın"); f.perPlate.focus(); return; }
-    mode = m; drawMode(); };   // typed numbers stay as they are; only their meaning changes
+    stash();
+    if (move){ vals[m] = vals[mode]; vals[mode] = {grams:"",hours:""}; for (const r of cgRows){ r.v[m] = r.v[mode]; r.v[mode] = ""; } }
+    mode = m; f.grams.readOnly = false; f.grams.value = vals[m].grams; f.hours.value = vals[m].hours; f.hours.pullHM();
+    for (const r of cgRows) r.g.value = r.v[m];
+    drawMode(); };
   const segBtns = [["unit","1 adet"],["plate","Tam tabla"]].map(([m,t])=>h("button",{type:"button","data-m":m,onclick:()=>setMode(m)},t));
-  const modeBox = h("div",{class:"f full"}, h("span",null,"Yazdığınız gram ve süre neyin?"), h("div",{class:"seg"},segBtns));
+  const modeBox = h("div",{class:"f full"}, h("span",null,"Gram ve süre · ikisi ayrı kaydedilir"), h("div",{class:"seg"},segBtns));
   f.perPlate.addEventListener("input",()=>drawMode()); // clearing the box to retype must not change the mode
   f.hours.addEventListener("input",updHOut);
   const cgBox = h("div",{class:"full tgt-box",style:"position:relative"}, h("div",{class:"row",style:"justify-content:space-between"}, h("span",null,cgTitle,tip("En fazla 4 renk. Dilimleyicide her rengin kaç gram harcadığını görürsünüz. Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir.")), addBtn),
     cgWrap, cgSum, dl);
   // 1-unit values used by cost calculators and saving
-  const unitVals = () => { const k = mode==="plate" && perNow()>0 ? perNow() : 1;
-    return {grams:r6(num(f.grams.value)/k), hours:r6(num(f.hours.value)/k), color:cgRows.map(r=>r.c.value.trim()).filter(Boolean).join(", ") || f.color.value,
-      colors: cgRows.map(r=>({color:normColor(r.c.value.trim()), spoolId:r.spoolId, grams:r6(num(r.g.value)/k), raw:num(r.g.value)})).filter(x=>x.raw>0)}; };
+  const pieceOf = m => { const v = dataOf(m), k = m==="plate" && perNow()>0 ? perNow() : 1;
+    return {grams:r6(v.grams/k), hours:r6(v.hours/k), color:cgRows.map(r=>r.c.value.trim()).filter(Boolean).join(", ") || f.color.value,
+      colors:v.colors.map(x=>({...x, grams:r6(x.raw/k)}))}; };
+  const unitVals = () => pieceOf(source());
   let photo = imgSrc(d), busy = false;
   const fileIn = h("input",{type:"file",accept:"image/*",id:"pPhoto",style:"display:none"});
   const prev = h("div",{class:"ph"});
@@ -3040,7 +3064,7 @@ function productForm(p, preset){
     h("div",{class:"photo-pick"}, prev, h("div",null, h("div",{class:"acts"}, pickBtn, delBtn), h("p",{class:"muted",style:"margin:6px 0 0;font-size:.8rem"},"Kare fotoğraf en iyi görünür. Telefondan doğrudan çekebilirsiniz."), photoMsg)), fileIn);
   // ----- cost breakdown + sales channels with live profit -----
   const calc = h("div",{class:"calc"});
-  const unitCost = () => { const u=unitVals(); return costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:d.filamentKg,color:u.color,colorGrams:u.colors}); };
+  const unitCost = (u = unitVals()) => { return costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:d.filamentKg,color:u.color,colorGrams:u.colors}); };
   const chanFld = {shopier:f.priceShopier, etsy:f.priceEtsy, dolap:f.priceDolap};
   let chans = Array.isArray(d.channels) ? FEE_CHANNELS.map(c=>c.id).filter(id=>d.channels.includes(id))
     : FEE_CHANNELS.map(c=>c.id).filter(id=>num(d["price"+id[0].toUpperCase()+id.slice(1)])>0);
@@ -3075,18 +3099,19 @@ function productForm(p, preset){
     addWrap.hidden = !left.length;
     redrawRes(); };
   const redrawRes = () => { rowsDraw.forEach(fn=>fn());
-    const u=unitVals(), byColor = u.colors.length>0, kg = kgPriceOf({filamentKg:d.filamentKg, color:u.color, colorGrams:u.colors});
+    const src = source(), vm = has(mode) ? mode : src, both = has("unit") && src==="plate";   // the box shows the set on screen
+    const u=pieceOf(vm), byColor = u.colors.length>0, kg = kgPriceOf({filamentKg:d.filamentKg, color:u.color, colorGrams:u.colors});
     const TL2 = v => TRY_2.format(rnd(v,2));
-    const per = perNow(), plate = per>0 ? per : 1, H = u.hours*plate;
+    const per0n = perNow(), per = vm==="plate" ? per0n : 0, plate = per>0 ? per : 1, H = u.hours*plate;
     const fils = byColor ? u.colors.map(c=>{ const ck = entryKg(c), kk = ck||defaultKgPrice(); return {t:"Filament · "+c.color, g:c.grams*plate, kk, miss:!ck, v:rnd(c.grams*plate/1000*kk,2)}; })
       : [{t:"Filament", g:u.grams*plate, kk:kg, v:rnd(u.grams*plate/1000*kg,2)}];
     const el = rnd(kwhOf(H)*kwhPrice(),2), wear = rnd(H*num(state.settings.hourCost),2), ex = rnd(num(f.extra.value),2);
-    const plateTot = fils.reduce((a,x)=>a+x.v,0)+el+wear, unitTot = rnd(unitCost(),2);
+    const plateTot = fils.reduce((a,x)=>a+x.v,0)+el+wear, unitTot = rnd(unitCost(u),2);
     const line = (a,b,c) => h("div",{class:"pc-line"}, h("span",null,a), h("span",{class:"muted small"},b), h("b",{class:"mono"},c));
-    const odd = mode==="unit" && per>1 && (H>48 || u.grams*plate>1000);
+    const odd = vm==="unit" && mode==="unit" && src==="unit" && per0n>1 && (u.hours*per0n>48 || u.grams*per0n>1000);
     calc.replaceChildren(h("div",{class:"pc"},
-      odd && h("div",{class:"note-soft pc-odd"}, h("span",null,"Buna göre "+per+" adetlik 1 tabla "+fmtHours(H)+" ve "+fmtG(u.grams*plate)+" tutuyor. Yazdıklarınız tablanın tamamına mı ait?"),
-        h("button",{class:"btn small",type:"button",onclick:()=>setMode("plate")},"Evet, tam tabla")),
+      odd && h("div",{class:"note-soft pc-odd"}, h("span",null,"Buna göre "+per0n+" adetlik 1 tabla "+fmtHours(u.hours*per0n)+" ve "+fmtG(u.grams*per0n)+" tutuyor. Yazdıklarınız tablanın tamamına mı ait?"),
+        h("button",{class:"btn small",type:"button",onclick:()=>setMode("plate",true)},"Evet, tam tabla")),
       h("b",null, per>0 ? "Tabla basma bedeli ("+per+" adet · "+(H>0?fmtHours(H):"süre yok")+")" : "Basma bedeli (1 adet)"),
       fils.map(x=>line(x.t, NUM.format(x.g)+" g × "+NUM.format(x.kk)+" ₺/kg"+(x.miss?" (fiyat yok, varsayılan)":""), TL2(x.v))),
       line("Elektrik", fmtHours(H)+" × "+NUM.format(printerWatt())+" W = "+NUM3.format(kwhOf(H))+" kWh × "+TRY_U.format(kwhPrice()), TL2(el)),
@@ -3096,6 +3121,8 @@ function productForm(p, preset){
       line("1 adet basma bedeli", per>0 ? "tabla ÷ "+per : "", TL2(unitTot-ex)),
       line("+ Ek malzeme", "halka, paket…", TL2(ex)),
       h("div",{class:"pc-line pc-tot"}, h("span",null,"1 adet toplam maliyet"), h("span"), h("b",{class:"mono"},TL2(unitTot))),
+      both && vm==="unit" && h("div",{class:"pc-line pc-tot"}, h("span",null,"Ürün maliyeti"), h("span",{class:"muted small"},"tam tabladan, 1 adet"), h("b",{class:"mono"},TL2(unitCost()))),
+      both && vm==="plate" && line("Tek başına basılırsa","1 adet bölümünden",TL2(unitCost(pieceOf("unit")))),
       h("span",{class:"muted small"},"Elektrik: "+NUM.format(printerWatt())+" W · "+TRY_U.format(kwhPrice())+"/kWh (Ayarlar'dan değişir)"))); };
   const upd = () => redrawRes();
   for (const k of ["grams","hours","price","extra","perPlate","priceShopier","priceEtsy","priceDolap"]) f[k].addEventListener("input",upd);
@@ -3126,7 +3153,7 @@ function productForm(p, preset){
     if (id==="fiyat") redrawRes(); if (id==="uretim") syncCg(); const sc = form.closest(".sheet-body") || form.parentElement; if (sc && sc.scrollTo) sc.scrollTo({top:0}); }
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       if (!f.name.value.trim()){ showTab("temel"); f.name.focus(); return; }
-      if (mode==="plate" && !(perNow()>0)){ showTab("uretim"); f.perPlate.focus(); toast("Tablaya kaç adet sığdığını yazın"); return; }
+      if ((mode==="plate" || has("plate")) && !(perNow()>0)){ showTab("uretim"); f.perPlate.focus(); toast("Tablaya kaç adet sığdığını yazın"); return; }
       if (busy){ toast("Fotoğraf yükleniyor, birkaç saniye bekleyin"); return; }
       if (f.category.value==="__new" && !(await addCat())){ toast("Yeni kategorinin adını yazın"); return; }
       const {id:_pid, ...prev} = p||{};
@@ -3135,9 +3162,11 @@ function productForm(p, preset){
         createdAt:d.createdAt||Date.now()};
       const uv = unitVals(), cg = uv.colors.map(x=>({color:x.color, grams:x.grams, ...(x.spoolId?{spoolId:x.spoolId}:{})}));
       if (cg.length){ body.colorGrams = cg; delete body.filamentKg; } else delete body.colorGrams;
-      body.entryMode = mode;
-      if (mode==="plate"){ body.plateGrams = num(f.grams.value); body.plateHours = num(f.hours.value); body.plateColorGrams = uv.colors.map(x=>({color:x.color, grams:x.raw, ...(x.spoolId?{spoolId:x.spoolId}:{})})); }
-      else { delete body.plateGrams; delete body.plateHours; delete body.plateColorGrams; }
+      const pack = cs => cs.map(x=>({color:x.color, grams:x.raw, ...(x.spoolId?{spoolId:x.spoolId}:{})}));
+      for (const k of ["plateGrams","plateHours","plateColorGrams","singleGrams","singleHours","singleColorGrams"]) delete body[k];
+      body.entryMode = source();
+      if (body.entryMode==="plate"){ const pv = dataOf("plate"); body.plateGrams = pv.grams; body.plateHours = pv.hours; body.plateColorGrams = pack(pv.colors);
+        if (has("unit")){ const sv = dataOf("unit"); body.singleGrams = sv.grams; body.singleHours = sv.hours; body.singleColorGrams = pack(sv.colors); } }
       if (!body.color && cg.length) body.color = cg.map(x=>x.color).filter(c=>c!=="Belirtilmemiş").join(", ");
       if (imgSrc({image:photo})) body.image = photo; else delete body.image;
       if (await save("products", p&&p.id, body)){ closeSheet(); toast(p?"Ürün güncellendi":"Ürün eklendi"); } }},

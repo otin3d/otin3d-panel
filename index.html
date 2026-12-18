@@ -460,12 +460,14 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 @media (max-width:560px){.trash-row{grid-template-columns:minmax(0,1fr)}.trash-row .acts{justify-content:flex-start}}
 .cg-row{display:grid;grid-template-columns:auto minmax(0,1fr) 84px auto;gap:8px;align-items:center}
 .cg-item{display:grid;gap:3px}
+.hm{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;font-weight:400}
 .cg-pick{display:grid;gap:6px;min-width:0}
 .cg-pick select{min-width:0;text-overflow:ellipsis}
 .cg-info{padding-left:26px;font-size:.78rem}
+.pc-odd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .cg-new{display:grid;gap:8px;margin:4px 0 4px 26px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
 .cg-new-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
-@media (max-width:560px){.cg-row{grid-template-columns:auto minmax(0,1fr) auto}.cg-row>input[type=number]{grid-column:2;grid-row:2;width:130px}}
+@media (max-width:560px){.cg-row{grid-template-columns:auto minmax(0,1fr) auto}.cg-row>input.i{grid-column:2;grid-row:2;width:130px}}
 .cg-sum{font-size:.8rem;color:var(--muted)}
 .i::placeholder{color:var(--muted);opacity:.55}
 .i[readonly]{background:var(--surface-2);color:var(--muted)}
@@ -562,8 +564,16 @@ const NAV = [
   {id:"cop",name:"Geri dönüşüm",icon:"cop",group:"Analiz"}];
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
-const TRY = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
-const NUM = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:1});
+// Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
+const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
+const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
+const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
+const TRY = {format:v=>{ const x = rnd(v,2); return (Number.isInteger(x) ? TRY_0 : TRY_2).format(x); }};
+const TRY_U = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:4}); // unit prices (₺/kWh)
+const NUM = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:2});
+const NUM3 = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:3});
+const PCT = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:1});
+const decStr = v => v==null ? "" : String(v).replace(".",","); // value shown in a decimal field
 const plat = id => PLATFORMS.find(p=>p.id===id) || PLATFORMS[PLATFORMS.length-1];
 const FEE_CHANNELS = [{id:"shopier",name:"Shopier"},{id:"etsy",name:"Etsy"},{id:"dolap",name:"Dolap"}];
 const ORDER_STEPS = [
@@ -593,8 +603,18 @@ let db = null, sample = null;
 let sampleState = "pending"; // pending | ready | off
 
 // ---------- helpers ----------
+const MONEY_IDS = /^(pPrice|sPrice|buPrice|buExtra|flPrice|idPrice|pTarget|stKg|nsPrice)/;
+document.addEventListener("input",e=>{ const el = e.target; if (!el.dataset || el.dataset.dec==null) return;
+  const v = el.value.replace(/[^0-9.,]/g,""); if (v!==el.value) el.value = v; },true);
+// "1.250" in a money field means 1250, not 1,25
+document.addEventListener("change",e=>{ const el = e.target; if (!el.dataset || el.dataset.dec==null || !MONEY_IDS.test(el.id)) return;
+  if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(el.value)){ el.value = el.value.replace(/\./g,""); el.dispatchEvent(new Event("input",{bubbles:true})); } },true);
 function h(tag, attrs, ...kids){
   const el = document.createElement(tag);
+  if (tag==="input" && attrs && attrs.type==="number" && attrs.step==="any"){
+    const {step, min, ...a} = attrs; attrs = {...a, type:"text", inputmode:"decimal", autocomplete:"off", "data-dec":""};
+    if (a.value!=null) attrs.value = decStr(a.value);
+  }
   if (attrs) for (const [k,v] of Object.entries(attrs)){
     if (v == null || v === false) continue;
     if (k === "class") el.className = v;
@@ -618,7 +638,13 @@ const weekStart = d => { const x=new Date(d); const wd=(x.getDay()+6)%7; x.setDa
 const DAYS = ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"];
 const MONTHS = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
 const fmtDate = s => { const d=parseYmd(s); return d.getDate()+" "+MONTHS[d.getMonth()]; };
-const num = v => { const n = Number(String(v).replace(",",".")); return isFinite(n) ? n : 0; };
+// Reads "20,66", "20.66", "1.250,50" and "1,250.50"; anything else is 0.
+const num = v => { if (typeof v==="number") return isFinite(v) ? v : 0;
+  let t = String(v==null?"":v).replace(/[\s₺]/g,""); const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
+  if (c>=0 && d>=0) t = c>d ? t.replace(/\./g,"").replace(",",".") : t.replace(/,/g,"");
+  else if (c>=0) t = t.split(",").length>2 ? t.replace(/,/g,"") : t.replace(",",".");
+  else if (t.split(".").length>2) t = t.replace(/\./g,"");
+  const n = Number(t); return isFinite(n) ? n : 0; };
 const str = v => (v == null ? "" : String(v));
 let brandLogoTried = false;
 function loadBrandLogo(){
@@ -667,12 +693,14 @@ const entryKg = c => { const sp = spoolById(c && c.spoolId); return sp && spoolK
 const validColors = p => Array.isArray(p && p.colorGrams) ? p.colorGrams.filter(c=>str(c.color).trim() && num(c.grams)>0) : [];
 // Product ₺/kg: its own price if typed; else the gram-weighted price of its colors; else the default.
 function kgPriceOf(p){
-  if (p && num(p.filamentKg)>0) return num(p.filamentKg);
   const cs = validColors(p), g = cs.reduce((a,c)=>a+num(c.grams),0);
   if (g>0) return cs.reduce((a,c)=>a+num(c.grams)*(entryKg(c)||defaultKgPrice()),0)/g;
+  if (p && num(p.filamentKg)>0) return num(p.filamentKg);   // older products without color grams
+  const names = colorNames(p);
+  if (names.some(colorKg)) return names.reduce((a,n)=>a+(colorKg(n)||defaultKgPrice()),0)/names.length;
   return defaultKgPrice();
 }
-const kgSource = p => num(p && p.filamentKg)>0 ? " (bu ürüne özel)" : validColors(p).length ? " (renklerin fiyatından)" : " (varsayılan)";
+const kgSource = p => validColors(p).length ? " (makaraların fiyatından)" : num(p && p.filamentKg)>0 ? " (bu ürüne özel)" : colorNames(p).some(colorKg) ? " (renklerin ortalaması)" : " (varsayılan)";
 function costOf(p){
   const s = state.settings;
   return num(p.grams)/1000*kgPriceOf(p) + kwhOf(p.hours)*kwhPrice() + num(p.hours)*num(s.hourCost) + num(p.extraCost);
@@ -685,7 +713,7 @@ function feeFor(ch, gross){
   if (!r || gross<=0) return 0;
   let fee = (num(r.flatBelow)>0 && gross<num(r.flatBelow)) ? num(r.flatFee) : gross*num(r.pct)/100 + num(r.fixed);
   if (r.vat) fee *= 1.2;
-  return Math.min(fee, gross);
+  return Math.min(rnd(fee,2), gross);
 }
 function channelPrice(p, ch){ const v = ch==="etsy" ? num(p.priceEtsy) : ch==="dolap" ? num(p.priceDolap) : ch==="shopier" ? num(p.priceShopier) : 0; return v>0 ? v : num(p.price); }
 // Channels a product is listed on (besides Türkiye/elden). Old products without the list: all of them.
@@ -1048,7 +1076,7 @@ function statusPill(s){ const st = STATUSES.find(x=>x.id===s) || STATUSES[0]; re
 // ----- Panel -----
 function greet(){ const hr=new Date().getHours(); return hr<6?"İyi geceler":hr<12?"Günaydın":hr<18?"İyi günler":"İyi akşamlar"; }
 function pctChange(a,b){ return b>0 ? (a-b)/b*100 : null; }
-function deltaEl(a,b){ const d=pctChange(a,b); if (d==null) return null; return h("span",{class:"delta "+(d>=0?"up":"down")},(d>=0?"▲ ":"▼ ")+"%"+NUM.format(Math.abs(d))); }
+function deltaEl(a,b){ const d=pctChange(a,b); if (d==null) return null; return h("span",{class:"delta "+(d>=0?"up":"down")},(d>=0?"▲ ":"▼ ")+"%"+PCT.format(Math.abs(d))); }
 function monthOf(d){ return ymd(d).slice(0,7); }
 function prevMonthKey(k){ const [y,m]=k.split("-").map(Number); return monthOf(new Date(y,m-2,1)); }
 function orderName(s){ const p=productById(s.productId); return (p?p.name:(s.productName||"?"))+(num(s.qty)>1?" ×"+num(s.qty):"")+(s.customer?" ("+s.customer+")":""); }
@@ -1146,7 +1174,7 @@ function viewPanel(){
         h("section",{class:"panel"}, h("div",{class:"sec-head"},h("h3",null,"Stoğu azalanlar"),h("a",{href:"#baski"},"Baskı planı →")),
           lowStock.length ? h("div",{class:"list"}, lowStock.slice(0,6).map(p=>h("div",{class:"list-item"},
             prodImg(p,"pthumb"),
-            h("div",{class:"grow"},h("div",{class:"title"},p.name), h("div",{class:"muted mono"},NUM.format(num(p.hours))+" sa · "+NUM.format(num(p.grams))+" g")),
+            h("div",{class:"grow"},h("div",{class:"title"},p.name), h("div",{class:"muted mono"},fmtHours(p.hours)+" · "+NUM.format(num(p.grams))+" g")),
             stockPill(p)))) :
           h("p",{class:"muted",style:"margin:0"},"Stoğu 3 adedin altına düşen ürün yok.")))));
 }
@@ -1339,7 +1367,7 @@ function stockList(list){
         h("div",{class:"sl-costs"},
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},NUM.format(num(p.grams))+" g")),
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},num(p.hours)>0?fmtHours(num(p.hours)):"—")),
-        h("div",{class:"sl-c sl-tot"}, h("span",{class:"lbl"},"Maliyet"), h("b",{class:"mono"},TL2.format(tot)), h("span",{class:"muted small"},num(p.extraCost)>0?"+ ek malz. "+TL2.format(num(p.extraCost)):"1 adet")))); }),
+        h("div",{class:"sl-c sl-tot"}, h("span",{class:"lbl"},"Maliyet"), h("b",{class:"mono"},TL2.format(tot)), h("span",{class:"muted small"},[num(p.extraCost)>0 && "+ ek malz. "+TL2.format(num(p.extraCost)), num(p.hours)*num(state.settings.hourCost)>0 && "+ makine payı "+TL2.format(num(p.hours)*num(state.settings.hourCost))].filter(Boolean).join(" ")||"1 adet")))); }),
     h("p",{class:"muted small",style:"margin:10px 2px 0"},"Maliyetler 1 adet içindir."));
 }
 function archiveProducts(ids){
@@ -1390,7 +1418,7 @@ function productCard(p){
         h("button",{type:"button","aria-label":"Stoğu artır",onclick:()=>bumpStock(p,1)},"+"))),
     open && h("div",{class:"pc-detail"},
       h("div",{class:"spec"},
-        h("div",{title:Math.round(kgPriceOf(p))+" ₺/kg"+kgSource(p)},"Filament",h("span",null,NUM.format(num(p.grams))+" g")),
+        h("div",{title:NUM.format(kgPriceOf(p))+" ₺/kg"+kgSource(p)},"Filament",h("span",null,NUM.format(num(p.grams))+" g")),
         h("div",null,"Baskı",h("span",null,fmtHours(num(p.hours)))),
         h("div",{title:num(p.extraCost)>0?"Ek malzeme dahil: "+TRY.format(num(p.extraCost)):null},"Maliyet",h("span",null,TRY.format(cost)))),
       h("div",{class:"muted small"},"Filament fiyatı: "+TRY.format(kgPriceOf(p))+" / kg"+kgSource(p)),
@@ -1400,7 +1428,7 @@ function productCard(p){
         [{id:"turkiye",name:"Türkiye"}, ...productChannels(p)].map(c=>{ const pr=channelPrice(p,c.id), fee=feeFor(c.id,pr), net=pr-fee-cost;
           return [h("span",null,c.name), h("span",{class:"r"},TRY.format(pr)), h("span",{class:"r muted"},"−"+TRY.format(fee)),
             h("b",{class:"r",style:"color:"+(net>0?"var(--good)":"var(--bad)")},TRY.format(net))]; })),
-      num(p.price)>0 && h("div",{class:"small mono",style:"color:"+mColor},"Türkiye fiyatında %"+NUM.format(m)+" marj"),
+      num(p.price)>0 && h("div",{class:"small mono",style:"color:"+mColor},"Türkiye fiyatında %"+PCT.format(m)+" marj"),
       p.note && h("p",{class:"muted",style:"margin:0;font-size:.85rem"},p.note)),
     p.archived ? h("div",{class:"card-actions"},
       h("button",{class:"btn small",type:"button",onclick:()=>restoreProduct(p)},"Geri al"),
@@ -1544,10 +1572,17 @@ async function logPrint(p, qty, kind){
   if (!(await save("prints", null, e))) return;
   if (state.settings.autoFilament===false) return;
   // Deduct the used grams from the matching color in filament stock (first spool of that color with grams left).
+  // Colors that share a spool are summed first, so no deduction overwrites another.
+  const use = new Map();
   for (const c of e.colors){
     const chosen = spoolById(c.spoolId), same = filamentsOfColor(c.color);
     const fl = chosen || same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
-    const {id,...rest} = fl; await save("filaments", id, {...rest, grams:Math.max(0, Math.round((num(fl.grams)-c.grams)*10)/10)});
+    use.set(fl.id, (use.get(fl.id)||0)+num(c.grams));
+  }
+  for (const [fid, g] of use){
+    const fl = spoolById(fid); if (!fl) continue;
+    const {id,...rest} = fl, next = {...rest, grams:Math.max(0, rnd(num(fl.grams)-g,3))};
+    if (await save("filaments", fid, next)){ const k = state.filaments.findIndex(x=>x.id===fid); if (k>=0) state.filaments[k] = {...next, id:fid}; }
   }
 }
 const kwhPrice = () => num(state.settings.kwhPrice)>0 ? num(state.settings.kwhPrice) : 4;
@@ -1765,7 +1800,7 @@ function ideaSheet(it0, genIndex){
     briefBtn.disabled = true; briefMsg.textContent = "Claude hesaplıyor…";
     try{
       const b = await ideaBrief({name:f.name.value, category:f.category.value, description:f.desc.value, printTips:brief.printTips, priceTRY:f.price.value});
-      if (b.sizeCm) f.size.value = b.sizeCm; if (b.grams) f.grams.value = b.grams; if (b.hours) f.hours.value = b.hours;
+      if (b.sizeCm) f.size.value = b.sizeCm; if (b.grams) f.grams.value = decStr(b.grams); if (b.hours){ f.hours.value = b.hours; if (f.hours.pullHM) f.hours.pullHM(); }
       if (b.perPlate) f.per.value = b.perPlate; f.extra.value = b.extraCost || "";
       brief = {colors:b.colors, supports:b.supports, printTips:b.printTips, searchTerms:b.searchTerms, geminiPrompt:b.geminiPrompt};
       drawBrief(); updCalc(); briefMsg.textContent = "Tahminler dolduruldu; kaydetmeyi unutmayın.";
@@ -1785,7 +1820,7 @@ function ideaSheet(it0, genIndex){
     field("Açıklama",f.desc,true),
     h("div",{class:"full sec-head",style:"margin:6px 0 0"}, h("h3",null,"Ürün dosyası"), h("div",{class:"row"}, briefMsg, sampleState!=="off" && briefBtn)),
     field("Boy (cm)",f.size), field("Fiyat önerisi (₺)",f.price),
-    field("Filament (g, 1 adet)",f.grams), field("Baskı süresi (saat, 1 adet)",f.hours),
+    field("Filament (g, 1 adet)",f.grams), h("div",{class:"f"},h("span",null,"Baskı süresi (1 adet)"),hmBox(f.hours)),
     field("Tablaya sığan adet",f.per), field("Ek malzeme (₺/adet)",f.extra),
     calcBox, h("div",{class:"full"},tipsBox),
     h("div",{class:"full sec-head",style:"margin:6px 0 0"}, h("h3",null,"Model bulma")),
@@ -1889,8 +1924,8 @@ async function copyText(t){
 
 // ----- target price -----
 function priceFor(ch, target, cost){
-  const start = Math.max(1, Math.ceil(num(target)+num(cost)));
-  for (let pr=start; pr<start+200000; pr++){ if (pr - feeFor(ch,pr) - cost >= target) return pr; }
+  const start = Math.max(1, Math.ceil(num(target)+num(cost)-1e-9));
+  for (let pr=start; pr<start+200000; pr++){ if (pr - feeFor(ch,pr) - cost >= target - 1e-9) return pr; }
   return start;
 }
 
@@ -2160,7 +2195,7 @@ function buyForm(b0){
 }
 async function refillFilament(f){
   const {id,...rest} = f; const full = num(f.spool)||1000;
-  if (await save("filaments", id, {...rest, grams:num(f.grams)+full})) toast(f.name+": +"+NUM.format(full)+" g eklendi");
+  if (await save("filaments", id, {...rest, grams:rnd(num(f.grams)+full,3)})) toast(f.name+": +"+NUM.format(full)+" g eklendi");
 }
 function useFilament(f){
   const g = inp("fuG","",{type:"number",min:"0",step:"any",inputmode:"numeric",placeholder:"ör. 183"});
@@ -2168,7 +2203,7 @@ function useFilament(f){
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       const used = Math.max(0,num(g.value)); if (!used){ g.focus(); return; }
       const {id,...rest} = f;
-      if (await save("filaments", id, {...rest, grams:Math.max(0,num(f.grams)-used)})){ closeSheet(); toast(f.name+": −"+NUM.format(used)+" g"); } }},
+      if (await save("filaments", id, {...rest, grams:Math.max(0,rnd(num(f.grams)-used,3))})){ closeSheet(); toast(f.name+": −"+NUM.format(used)+" g"); } }},
     field("Kullanılan filament (gram)",g,true), h("div",{class:"full chips",style:"margin:0"},quick),
     h("p",{class:"muted full small",style:"margin:0"},"Gramı slicer'ın verdiği tabla gramından alabilirsiniz (ör. geyik 7'li tabla ≈ 183 g). Çok renkli baskıda her renk için ayrı düşün."),
     h("button",{type:"submit",hidden:true}));
@@ -2185,7 +2220,7 @@ function filamentForm(fl){
     hex: h("input",{type:"color",id:"flHex",class:"i",style:"height:42px;padding:4px",value:/^#[0-9a-f]{6}$/i.test(str(d.hex))?d.hex:"#d22b2b"}),
     spool: inp("flSpool", d.spool, {type:"number",min:"1",step:"1",inputmode:"numeric"}),
     grams: inp("flGrams", d.grams==null?d.spool:d.grams, {type:"number",min:"0",step:"any",inputmode:"numeric"}),
-    price: inp("flPrice", num(d.spoolPrice)>0 ? d.spoolPrice : (num(d.pricePerKg)>0 ? Math.round(num(d.pricePerKg)*num(d.spool||1000)/1000) : ""), {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 720"}),
+    price: inp("flPrice", num(d.spoolPrice)>0 ? d.spoolPrice : (num(d.pricePerKg)>0 ? rnd(num(d.pricePerKg)*num(d.spool||1000)/1000,2) : ""), {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 720"}),
     note: inp("flNote", d.note, {placeholder:"ör. Silk, mat, rulo kutuda"})
   };
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
@@ -2249,7 +2284,7 @@ function viewCustomers(){
       all.length ? h("button",{class:"btn",type:"button",onclick:()=>copyText(all.map(c=>c.name).join("\n"))},"Listeyi kopyala") : null),
     all.length ? h("div",{class:"kpis"},
       kpi("Müşteri", String(all.length), "en az bir siparişi olan"),
-      kpi("Tekrar alan", String(repeat.length), all.length ? "%"+NUM.format(repeat.length/all.length*100)+" oranında" : ""),
+      kpi("Tekrar alan", String(repeat.length), all.length ? "%"+PCT.format(repeat.length/all.length*100)+" oranında" : ""),
       kpi("Ortalama harcama", TRY.format(all.reduce((a,c)=>a+c.spend,0)/all.length), "müşteri başına"),
       kpi("En iyi müşteri", all[0].name, TRY.format(all[0].spend)+" · "+all[0].orders+" sipariş")) : null,
     all.length ? h("div",{class:"row",style:"margin-bottom:12px"}, search) : null,
@@ -2282,7 +2317,7 @@ function colorOf(name){
   let hsh = 0; for (const ch of k) hsh = (hsh*31 + ch.charCodeAt(0)) >>> 0;
   return PASTELS[hsh % PASTELS.length];
 }
-const fmtG = g => g>=1000 ? NUM.format(g/1000)+" kg" : NUM.format(Math.round(g))+" g";
+const fmtG = g => g>=1000 ? NUM3.format(g/1000)+" kg" : NUM.format(g)+" g";
 function repBuckets(kind, pr){
   const a = parseYmd(pr.from), t = today();
   let list;
@@ -2342,13 +2377,14 @@ function printCostCard(P){
     const r = by.get(e.productId) || {name:e.name, qty:0, fil:0, el:0, hrs:0, grams:0};
     r.qty += num(e.qty); r.fil += ef; r.el += ee; r.hrs += num(e.hours); r.grams += num(e.grams); by.set(e.productId, r);
   }
+  fil = rnd(fil,2); el = rnd(el,2); for (const r of by.values()){ r.fil = rnd(r.fil,2); r.el = rnd(r.el,2); }   // shown parts add up
   const rows = [...by.values()].sort((a,b)=>(b.fil+b.el)-(a.fil+a.el));
   return h("section",{class:"panel",style:"margin-bottom:16px"},
     h("div",{class:"sec-head"}, h("h3",null,"Basma bedeli"), h("span",{class:"muted small"},P.pr.label+" · filament + elektrik")),
     h("div",{class:"cost-sum"},
       h("div",null, h("span",{class:"muted small"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},fmtG(grams))),
       h("span",{class:"op"},"+"),
-      h("div",null, h("span",{class:"muted small"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},NUM.format(kwhOf(hrs))+" kWh · "+fmtHours(hrs))),
+      h("div",null, h("span",{class:"muted small"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},NUM3.format(kwhOf(hrs))+" kWh · "+fmtHours(hrs))),
       h("span",{class:"op"},"="),
       h("div",{class:"tot"}, h("span",{class:"muted small"},"Toplam basma bedeli"), h("b",{class:"mono"},TL2.format(fil+el)), h("span",{class:"muted small"},units+" adet · adet başı "+TL2.format(units?(fil+el)/units:0)))),
     h("div",{class:"table-wrap",style:"margin-top:12px"}, h("table",{class:"ctable"},
@@ -2388,7 +2424,7 @@ function repFilament(P){
     h("div",{class:"kpis"},
       kpi("Kullanılan filament", fmtG(totG), h("span",null,deltaEl(totG,prevG)||"", deltaEl(totG,prevG)?" "+periodWord(P.kind)+" göre":units+" adet üretim")),
       kpi("Filament gideri", TRY.format(cost), "ürünlerin ₺/kg fiyatıyla"),
-      kpi("En çok kullanılan", top ? h("span",{style:"display:inline-flex;align-items:center;gap:8px"},h("span",{class:"sw",style:"width:18px;height:18px;background:"+colorOf(top.name)}),top.name) : "—", top ? fmtG(top.grams)+" · %"+NUM.format(top.grams/Math.max(1,totG)*100) : ""),
+      kpi("En çok kullanılan", top ? h("span",{style:"display:inline-flex;align-items:center;gap:8px"},h("span",{class:"sw",style:"width:18px;height:18px;background:"+colorOf(top.name)}),top.name) : "—", top ? fmtG(top.grams)+" · %"+PCT.format(top.grams/Math.max(1,totG)*100) : ""),
       kpi("Üretilen", units+" adet", list.length+" üretim kaydı")),
     est && h("div",{class:"note-soft"},"Bazı ürünlerde renk gramı girilmemiş; o ürünlerin toplam gramı renklere eşit bölündü (tahmini). Daha doğru rapor için ürünü düzenleyip “Renklere göre filament” bölümünü doldurun."),
     h("section",{class:"panel",style:"margin-bottom:16px"},
@@ -2413,7 +2449,7 @@ function repPower(P){
   const totH = list.reduce((a,e)=>a+num(e.hours),0), prevH = prev.reduce((a,e)=>a+num(e.hours),0);
   const kwh = kwhOf(totH), money = kwh*kwhPrice();
   const settingsLine = h("div",{class:"note-soft",style:"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"},
-    h("span",null,"Hesap: yazıcı ",h("b",null,NUM.format(printerWatt())+" W")," · elektrik ",h("b",null,TRY2.format(kwhPrice())+" / kWh")),
+    h("span",null,"Hesap: yazıcı ",h("b",null,NUM.format(printerWatt())+" W")," · elektrik ",h("b",null,TRY_U.format(kwhPrice())+" / kWh")),
     h("button",{class:"btn small",type:"button",onclick:settingsForm},"Değiştir"));
   if (!list.length) return h("div",null, settingsLine, noPrints(), printLog(P));
   const startD = parseYmd(P.pr.from), endD = parseYmd(P.pr.to) < new Date() ? parseYmd(P.pr.to) : new Date();
@@ -2423,14 +2459,14 @@ function repPower(P){
   const byProd = new Map();
   for (const e of list){ const r = byProd.get(e.productId) || {name:e.name, hours:0, qty:0}; r.hours += num(e.hours); r.qty += num(e.qty); byProd.set(e.productId, r); }
   const prods = [...byProd.values()].sort((a,b)=>b.hours-a.hours);
-  const fmtHk = x => fmtHours(x)+" · "+NUM.format(kwhOf(x))+" kWh · "+TRY2.format(kwhOf(x)*kwhPrice());
+  const fmtHk = x => fmtHours(x)+" · "+NUM3.format(kwhOf(x))+" kWh · "+TRY2.format(kwhOf(x)*kwhPrice());
   return h("div",null,
     settingsLine,
     h("div",{class:"kpis"},
       kpi("Makine çalışma süresi", fmtHours(totH), h("span",null,deltaEl(totH,prevH)||"", deltaEl(totH,prevH)?" "+periodWord(P.kind)+" göre":"günde ort. "+fmtHours(totH/days))),
       kpi("Elektrik tüketimi", NUM.format(kwh)+" kWh", "günde ort. "+NUM.format(kwh/days)+" kWh"),
       kpi("Elektrik gideri", TRY2.format(money), "adet başına "+TRY2.format(money/Math.max(1,list.reduce((a,e)=>a+num(e.qty),0)))),
-      kpi("Doluluk", "%"+NUM.format(Math.min(100,totH/(days*24)*100)), "zamanın ne kadarında baskı yapıldı")),
+      kpi("Doluluk", "%"+PCT.format(Math.min(100,totH/(days*24)*100)), "zamanın ne kadarında baskı yapıldı")),
     h("section",{class:"panel",style:"margin-bottom:16px"},
       h("div",{class:"sec-head"}, h("h3",null,"Çalışma saatleri"), h("span",{class:"muted small"},P.pr.label)),
       stackChart(cols, fmtHk)),
@@ -2439,7 +2475,7 @@ function repPower(P){
       h("div",{class:"table-wrap"}, h("table",null,
         h("thead",null,h("tr",null,h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Süre"),h("th",{class:"num"},"kWh"),h("th",{class:"num"},"Elektrik"))),
         h("tbody",null, prods.map(r=>h("tr",null, h("td",null,r.name), h("td",{class:"num mono"},r.qty), h("td",{class:"num mono"},fmtHours(r.hours)),
-          h("td",{class:"num mono"},NUM.format(kwhOf(r.hours))), h("td",{class:"num mono"},TRY2.format(kwhOf(r.hours)*kwhPrice())))))))),
+          h("td",{class:"num mono"},NUM3.format(kwhOf(r.hours))), h("td",{class:"num mono"},TRY2.format(kwhOf(r.hours)*kwhPrice())))))))),
     printLog(P));
 }
 function printLog(P){
@@ -2782,6 +2818,16 @@ function openSheet(title, content, footer){
 function closeSheet(){ if (openOverlay){ openOverlay.remove(); openOverlay=null; } }
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeSheet(); });
 function field(label, input, full){ return h("label",{class:"f"+(full?" full":""),for:input.id},label,input); }
+// Hour + minute boxes bound to a hidden decimal-hours input.
+function hmBox(hid){
+  hid.type = "hidden";
+  const H = h("input",{class:"i",type:"number",min:"0",step:"1",inputmode:"numeric",placeholder:"0","aria-label":"Saat","data-hm":"h"}), M = h("input",{class:"i",type:"number",min:"0",step:"1",inputmode:"numeric",placeholder:"0","aria-label":"Dakika","data-hm":"m"});
+  let own = false;
+  const pull = () => { if (own) return; const m = Math.round(num(hid.value)*60); H.value = m ? Math.floor(m/60) : ""; M.value = m ? m%60 : ""; };
+  const push = () => { const m = Math.max(0,num(H.value))*60 + Math.max(0,num(M.value)); own = true; hid.value = m>0 ? String(rnd(m/60,6)) : ""; hid.dispatchEvent(new Event("input",{bubbles:true})); own = false; };
+  H.addEventListener("input",push); M.addEventListener("input",push); hid.addEventListener("input",pull); hid.pullHM = pull; pull();
+  return h("div",{class:"hm"}, H, h("span",null,"saat"), M, h("span",null,"dk"), hid);
+}
 function inp(id, value, attrs){ return h("input",{class:"i",id,value:value==null?"":String(value),...(attrs||{})}); }
 function sel(id, options, value){ const s=h("select",{class:"i",id}, options.map(o=>typeof o==="string"?h("option",{value:o},o):h("option",{value:o.id},o.name))); if (value!=null && value!=="") s.value=value; return s; }
 function confirmDelete(msg, fn){
@@ -2808,10 +2854,9 @@ function productForm(p, preset){
     category: sel("pCat", [...allCategories(), {id:"__new", name:"+ Yeni kategori ekle…"}], d.category||(state.filter&&!["Tümü","Arşiv"].includes(state.filter)?state.filter:"Anahtarlık")),
     material: sel("pMat", MATERIALS, d.material||"PLA"),
     color: inp("pColor", d.color, {placeholder:"ör. Pastel pembe"}),
-    kg: inp("pKg", num(d.filamentKg)>0 ? d.filamentKg : "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa renklerden otomatik"}),
     grams: inp("pGrams", "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 12"}),
     hours: inp("pHours", "", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 1.5"}),
-    extra: inp("pExtra", d.extraCost, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 2.5"}),
+    extra: inp("pExtra", d.extraCost, {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 2,5"}),
     priceEtsy: inp("pPriceEtsy", d.priceEtsy||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     priceDolap: inp("pPriceDolap", d.priceDolap||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
     priceShopier: inp("pPriceShopier", d.priceShopier||"", {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa Türkiye fiyatı"}),
@@ -2837,16 +2882,17 @@ function productForm(p, preset){
   newCat.addEventListener("keydown",e=>{ if (e.key==="Enter"){ e.preventDefault(); addCat(); } });
   f.category.addEventListener("change",()=>{ if (f.category.value==="__new"){ newCatBox.hidden=false; newCat.focus(); } else { lastCat=f.category.value; newCatBox.hidden=true; } });
   // Entry mode: values for 1 piece, or for the whole plate (divided by "Tablaya sığan adet" on save).
-  const r2 = v => Math.round(v*100)/100;
+  const r2 = v => rnd(v,4), r6 = v => rnd(v,6);
   const per0 = Math.max(0, Math.round(num(d.perPlate)));
   let mode = d.entryMode==="plate" && per0>0 ? "plate" : "unit";
   const k0 = mode==="plate" ? per0 : 1;
   const show = (plateVal, unitVal) => plateVal!=null && plateVal!=="" && mode==="plate" ? plateVal : (num(unitVal)>0 ? r2(num(unitVal)*k0) : "");
-  f.grams.value = show(d.plateGrams, d.grams); f.hours.value = show(d.plateHours, d.hours);
+  f.grams.value = decStr(show(d.plateGrams, d.grams)); f.hours.value = mode==="plate" && num(d.plateHours)>0 ? d.plateHours : num(d.hours)>0 ? r6(num(d.hours)*k0) : "";
+  const hBox = hmBox(f.hours);
   const perNow = () => Math.max(0, Math.round(num(f.perPlate.value)));
   const gLbl = h("span"), hLbl = h("span"), cgTitle = h("b"), modeNote = h("p",{class:"muted full",style:"margin:-4px 0 0;font-size:.8rem"});
   const hOut = h("span",{class:"muted small"});
-  const updHOut = () => { const v = num(f.hours.value); hOut.textContent = v>0 ? "= "+fmtHours(v)+(mode==="plate"&&perNow()>0 ? " · 1 adet "+fmtHours(v/perNow()) : "") : "1 sa 30 dk = 1.5"; };
+  const updHOut = () => { const v = num(f.hours.value); hOut.textContent = v>0 && mode==="plate" && perNow()>0 ? "1 adet "+fmtHours(v/perNow()) : "Dilimleyicide yazan süre"; };
   // Grams per filament color — feeds the color report. Max 4 colors (Snapmaker U1 has 4 heads).
   const MAX_COLORS = 4;
   const cgRows = [];
@@ -2854,10 +2900,9 @@ function productForm(p, preset){
   const dl = h("datalist",{id:"cgColors"}, colorOpts.map(c=>h("option",{value:c})));
   const cgWrap = h("div",{style:"display:grid;gap:6px"}), cgSum = h("span",{class:"cg-sum"});
   const addBtn = h("button",{class:"btn small",type:"button",onclick:()=>{ addCg("",""); cgRows[cgRows.length-1].c.focus(); }},"+ Renk");
-  let priceDraw = null;
-  const updCg = () => { const t = cgRows.reduce((a,r)=>a+num(r.g.value),0); if (priceDraw) priceDraw();
+  const updCg = () => { const t = cgRows.reduce((a,r)=>a+num(r.g.value),0);
     addBtn.hidden = cgRows.length>=MAX_COLORS;
-    if (t>0){ f.grams.value = r2(t); f.grams.readOnly = true; }
+    if (t>0){ f.grams.value = decStr(r2(t)); f.grams.readOnly = true; }
     else f.grams.readOnly = false;
     const per = perNow();
     cgSum.textContent = t>0
@@ -2865,7 +2910,7 @@ function productForm(p, preset){
       : "Her rengin yanına dilimleyicide gördüğünüz gramı yazın; toplam kendiliğinden hesaplanır. Başka renk için “+ Renk”.";
     upd(); updTgt(); };
   const spools = [...state.filaments].sort((a,b)=>spoolColor(a).localeCompare(spoolColor(b),"tr"));
-  const spoolLabel = x => spoolColor(x)+(str(x.brand).trim()?" · "+str(x.brand).trim():"")+" · "+(spoolKg(x)>0?Math.round(spoolKg(x))+" ₺/kg":"fiyat yok");
+  const spoolLabel = x => spoolColor(x)+(str(x.brand).trim()?" · "+str(x.brand).trim():"")+" · "+(spoolKg(x)>0?NUM.format(spoolKg(x))+" ₺/kg":"fiyat yok");
   const addCg = (color, grams, spoolId) => {
     if (cgRows.length>=MAX_COLORS) return;
     // pick the spool: saved one, else the first spool of that color
@@ -2883,7 +2928,7 @@ function productForm(p, preset){
     const info = h("div",{class:"cg-info muted small"});
     // Inline "new spool" box: saves a spool to filament stock and selects it.
     const ns = {name:h("input",{class:"i",placeholder:"Renk (ör. Siyah)"}), brand:h("input",{class:"i",placeholder:"Marka (ör. Sunlu)"}),
-      spool:h("input",{class:"i",type:"number",min:"1",inputmode:"numeric",value:"1000"}), price:h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 670"}),
+      spool:h("input",{class:"i",type:"number",min:"1",inputmode:"numeric",value:"1000"}), price:h("input",{class:"i",id:"nsPrice"+cgRows.length,type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 670"}),
       left:h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa makara kadar"})};
     const lbl = (t,el) => h("label",{class:"f"},h("span",null,t),el);
     const newBox = h("div",{class:"cg-new",hidden:true},
@@ -2925,10 +2970,12 @@ function productForm(p, preset){
   const cg0 = mode==="plate" && Array.isArray(d.plateColorGrams) && d.plateColorGrams.length ? d.plateColorGrams
     : Array.isArray(d.colorGrams) && d.colorGrams.length ? d.colorGrams.map(x=>({color:x.color, spoolId:x.spoolId, grams:num(x.grams)>0 ? r2(num(x.grams)*k0) : ""}))
     : colorNames(d).map(n=>({color:n, grams:""}));
-  cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color), x.grams, x.spoolId || (Array.isArray(d.colorGrams) && (d.colorGrams.find(y=>normColor(y.color)===normColor(x.color))||{}).spoolId)));
+  cg0.slice(0,MAX_COLORS).forEach(x=>addCg(normColor(x.color)==="Belirtilmemiş"?"":normColor(x.color), x.grams, x.spoolId || (Array.isArray(d.colorGrams) && (d.colorGrams.find(y=>normColor(y.color)===normColor(x.color))||{}).spoolId)));
   // Colors typed on the Temel tab appear here as rows; at least one empty row is always shown.
+  const synced = new Set(p ? colorNames(d).map(keyOf) : []);   // each name is added once; a deleted row stays deleted
   const syncCg = () => {
     for (const n of colorNames({color:f.color.value}).map(normColor)){
+      if (synced.has(keyOf(n))) continue; synced.add(keyOf(n));
       if (cgRows.some(r=>str(r.c.value).trim().toLocaleLowerCase("tr")===n.toLocaleLowerCase("tr"))) continue;
       const empty = cgRows.find(r=>!str(r.c.value).trim());
       if (empty){ empty.c.value = n; const m = filamentsOfColor(n); empty.pick.value = m.length ? (m.find(x=>num(x.grams)>0)||m[0]).id : "__other"; empty.pick.dispatchEvent(new Event("change")); } else addCg(n,"");
@@ -2939,7 +2986,7 @@ function productForm(p, preset){
   const drawMode = () => {
     const pl = mode==="plate";
     gLbl.textContent = pl ? "Toplam filament (gram, tam tabla)" : "Filament (gram, 1 adet)";
-    hLbl.textContent = pl ? "Baskı süresi (saat, tam tabla)" : "Baskı süresi (saat, 1 adet)";
+    hLbl.textContent = pl ? "Baskı süresi (tam tabla)" : "Baskı süresi (1 adet)";
     cgTitle.textContent = pl ? "Renkler ve gramları (tam tabla)" : "Renkler ve gramları (1 adet)";
     modeNote.textContent = pl ? (perNow()>0 ? "Dilimleyicideki tam tabla değerlerini yazın; panel "+perNow()+" adede bölüp 1 adetlik maliyeti kendisi hesaplar." : "Önce “Tablaya sığan adet”i yazın.")
       : "1 adet için gram ve süreyi yazın.";
@@ -2947,23 +2994,18 @@ function productForm(p, preset){
     cgRows.forEach(r=>r.drawInfo && r.drawInfo()); updHOut(); updCg();
   };
   const setMode = m => { if (m===mode) return;
-    const per = perNow();
-    if (m==="plate" && !(per>0)){ toast("Önce “Tablaya sığan adet”i yazın"); f.perPlate.focus(); return; }
-    const k = m==="plate" ? per : 1/per;   // convert what is already typed
-    const r4 = v => Math.round(v*10000)/10000;
-    for (const inpEl of [f.hours, ...cgRows.map(r=>r.g)]) if (num(inpEl.value)>0) inpEl.value = r4(num(inpEl.value)*k);
-    if (!cgRows.some(r=>num(r.g.value)>0) && num(f.grams.value)>0) f.grams.value = r4(num(f.grams.value)*k);
-    mode = m; drawMode(); };
+    if (m==="plate" && !(perNow()>0)){ toast("Önce “Tablaya sığan adet”i yazın"); f.perPlate.focus(); return; }
+    mode = m; drawMode(); };   // typed numbers stay as they are; only their meaning changes
   const segBtns = [["unit","1 adet"],["plate","Tam tabla"]].map(([m,t])=>h("button",{type:"button","data-m":m,onclick:()=>setMode(m)},t));
-  const modeBox = h("div",{class:"f full"}, h("span",null,"Gram ve süreyi nasıl gireceksiniz?"), h("div",{class:"seg"},segBtns));
-  f.perPlate.addEventListener("input",()=>{ if (mode==="plate" && !(perNow()>0)) { mode="unit"; } drawMode(); });
+  const modeBox = h("div",{class:"f full"}, h("span",null,"Yazdığınız gram ve süre neyin?"), h("div",{class:"seg"},segBtns));
+  f.perPlate.addEventListener("input",()=>drawMode()); // clearing the box to retype must not change the mode
   f.hours.addEventListener("input",updHOut);
   const cgBox = h("div",{class:"full tgt-box",style:"position:relative"}, h("div",{class:"row",style:"justify-content:space-between"}, h("span",null,cgTitle,tip("En fazla 4 renk. Dilimleyicide her rengin kaç gram harcadığını görürsünüz. Filament raporu bu bilgiyle hangi renkten ne kadar kullandığınızı gösterir.")), addBtn),
     cgWrap, cgSum, dl);
   // 1-unit values used by cost calculators and saving
   const unitVals = () => { const k = mode==="plate" && perNow()>0 ? perNow() : 1;
-    return {grams: r2(num(f.grams.value)/k), hours: Math.round(num(f.hours.value)/k*10000)/10000,
-      colors: cgRows.map(r=>({color:normColor(r.c.value.trim()), spoolId:r.spoolId, grams:r2(num(r.g.value)/k), raw:num(r.g.value)})).filter(x=>x.color && x.color!=="Belirtilmemiş" && x.raw>0)}; };
+    return {grams:r6(num(f.grams.value)/k), hours:r6(num(f.hours.value)/k), color:cgRows.map(r=>r.c.value.trim()).filter(Boolean).join(", ") || f.color.value,
+      colors: cgRows.map(r=>({color:normColor(r.c.value.trim()), spoolId:r.spoolId, grams:r6(num(r.g.value)/k), raw:num(r.g.value)})).filter(x=>x.raw>0)}; };
   let photo = imgSrc(d), busy = false;
   const fileIn = h("input",{type:"file",accept:"image/*",id:"pPhoto",style:"display:none"});
   const prev = h("div",{class:"ph"});
@@ -2990,21 +3032,21 @@ function productForm(p, preset){
     h("div",{class:"photo-pick"}, prev, h("div",null, h("div",{class:"acts"}, pickBtn, delBtn), h("p",{class:"muted",style:"margin:6px 0 0;font-size:.8rem"},"Kare fotoğraf en iyi görünür. Telefondan doğrudan çekebilirsiniz."), photoMsg)), fileIn);
   // ----- cost breakdown + sales channels with live profit -----
   const calc = h("div",{class:"calc"});
-  const unitCost = () => { const u=unitVals(); return costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:f.kg.value,colorGrams:u.colors}); };
+  const unitCost = () => { const u=unitVals(); return costOf({grams:u.grams,hours:u.hours,extraCost:f.extra.value,filamentKg:d.filamentKg,color:u.color,colorGrams:u.colors}); };
   const chanFld = {shopier:f.priceShopier, etsy:f.priceEtsy, dolap:f.priceDolap};
   let chans = Array.isArray(d.channels) ? FEE_CHANNELS.map(c=>c.id).filter(id=>d.channels.includes(id))
     : FEE_CHANNELS.map(c=>c.id).filter(id=>num(d["price"+id[0].toUpperCase()+id.slice(1)])>0);
   const chanWrap = h("div",{style:"display:grid;gap:10px"});
   const addWrap = h("div",{class:"chips",style:"margin:0"});
   const resLine = (ch, priceEl) => { const out = h("div",{class:"chan-res"});
-    const draw = () => { const c=unitCost(), pr = num(priceEl.value)>0 ? num(priceEl.value) : num(f.price.value);
+    const draw = () => { const c=rnd(unitCost(),2), pr = num(priceEl.value)>0 ? num(priceEl.value) : num(f.price.value);
       if (!(pr>0)){ out.replaceChildren(h("span",{class:"muted"},"Fiyat yazınca elinize ne kalacağını gösterir.")); return; }
       const fee = ch==="turkiye" ? 0 : feeFor(ch,pr), net = pr-fee-c, m = net/pr*100;
       out.replaceChildren(...[
         h("span",null,"Satış ",h("b",{class:"mono"},TRY.format(pr))),
         ch!=="turkiye" ? h("span",null,"Kesinti ",h("b",{class:"mono"},"−"+TRY.format(fee))) : null,
         h("span",null,"Maliyet ",h("b",{class:"mono"},"−"+TRY.format(c))),
-        h("span",{class:"keep",style:"color:"+(net>0?"var(--good)":"var(--bad)")},"Elinize kalan ",h("b",{class:"mono"},TRY.format(net)),num(pr)>0?" (%"+NUM.format(m)+")":"")].filter(Boolean)); };
+        h("span",{class:"keep",style:"color:"+(net>0?"var(--good)":"var(--bad)")},"Elinize kalan ",h("b",{class:"mono"},TRY.format(net)),num(pr)>0?" (%"+PCT.format(m)+")":"")].filter(Boolean)); };
     return {out, draw}; };
   const rowsDraw = [];
   const drawChans = () => {
@@ -3025,26 +3067,30 @@ function productForm(p, preset){
     addWrap.hidden = !left.length;
     redrawRes(); };
   const redrawRes = () => { rowsDraw.forEach(fn=>fn());
-    const u=unitVals(), byColor = !(num(f.kg.value)>0) && u.colors.length>0, kg = kgPriceOf({filamentKg:f.kg.value, colorGrams:u.colors});
-    const TL2 = v => new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:2}).format(v);
-    const fil = u.grams/1000*kg, el = kwhOf(u.hours)*kwhPrice(), wear = u.hours*num(state.settings.hourCost), ex = num(f.extra.value);
-    const per = perNow(), plate = per>0 ? per : 1;
+    const u=unitVals(), byColor = u.colors.length>0, kg = kgPriceOf({filamentKg:d.filamentKg, color:u.color, colorGrams:u.colors});
+    const TL2 = v => TRY_2.format(rnd(v,2));
+    const per = perNow(), plate = per>0 ? per : 1, H = u.hours*plate;
+    const fils = byColor ? u.colors.map(c=>{ const ck = entryKg(c), kk = ck||defaultKgPrice(); return {t:"Filament · "+c.color, g:c.grams*plate, kk, miss:!ck, v:rnd(c.grams*plate/1000*kk,2)}; })
+      : [{t:"Filament", g:u.grams*plate, kk:kg, v:rnd(u.grams*plate/1000*kg,2)}];
+    const el = rnd(kwhOf(H)*kwhPrice(),2), wear = rnd(H*num(state.settings.hourCost),2), ex = rnd(num(f.extra.value),2);
+    const plateTot = fils.reduce((a,x)=>a+x.v,0)+el+wear, unitTot = rnd(unitCost(),2);
     const line = (a,b,c) => h("div",{class:"pc-line"}, h("span",null,a), h("span",{class:"muted small"},b), h("b",{class:"mono"},c));
+    const odd = mode==="unit" && per>1 && (H>48 || u.grams*plate>1000);
     calc.replaceChildren(h("div",{class:"pc"},
-      h("b",null, per>0 ? "Tabla basma bedeli ("+per+" adet · "+(u.hours>0?fmtHours(u.hours*plate):"süre yok")+")" : "Basma bedeli (1 adet)"),
-      ...(byColor ? u.colors.map(c=>{ const ck = entryKg(c), kk = ck||defaultKgPrice();
-          return line("Filament · "+c.color, NUM.format(r2(c.grams*plate))+" g × "+Math.round(kk)+" ₺/kg"+(ck?"":" (fiyat yok, varsayılan)"), TL2(c.grams*plate/1000*kk)); })
-        : [line("Filament", NUM.format(u.grams*plate)+" g × "+Math.round(kg)+" ₺/kg", TL2(fil*plate))]),
-      line("Elektrik", fmtHours(u.hours*plate)+" × "+NUM.format(printerWatt())+" W = "+NUM.format(kwhOf(u.hours*plate))+" kWh × "+TL2(kwhPrice()), TL2(el*plate)),
-      wear>0 && line("Makine payı", fmtHours(u.hours*plate)+" × "+TL2(num(state.settings.hourCost))+"/sa", TL2(wear*plate)),
-      h("div",{class:"pc-line pc-tot"}, h("span",null, per>0 ? "Tabla toplamı" : "Toplam"), h("span"), h("b",{class:"mono"},TL2((fil+el+wear)*plate))),
+      odd && h("div",{class:"note-soft pc-odd"}, h("span",null,"Buna göre "+per+" adetlik 1 tabla "+fmtHours(H)+" ve "+fmtG(u.grams*plate)+" tutuyor. Yazdıklarınız tablanın tamamına mı ait?"),
+        h("button",{class:"btn small",type:"button",onclick:()=>setMode("plate")},"Evet, tam tabla")),
+      h("b",null, per>0 ? "Tabla basma bedeli ("+per+" adet · "+(H>0?fmtHours(H):"süre yok")+")" : "Basma bedeli (1 adet)"),
+      fils.map(x=>line(x.t, NUM.format(x.g)+" g × "+NUM.format(x.kk)+" ₺/kg"+(x.miss?" (fiyat yok, varsayılan)":""), TL2(x.v))),
+      line("Elektrik", fmtHours(H)+" × "+NUM.format(printerWatt())+" W = "+NUM3.format(kwhOf(H))+" kWh × "+TRY_U.format(kwhPrice()), TL2(el)),
+      wear>0 && line("Makine payı", fmtHours(H)+" × "+TL2(num(state.settings.hourCost))+"/sa", TL2(wear)),
+      h("div",{class:"pc-line pc-tot"}, h("span",null, per>0 ? "Tabla toplamı" : "Toplam"), h("span"), h("b",{class:"mono"},TL2(plateTot))),
       h("div",{class:"pc-sep"}),
-      line("1 adet basma bedeli", per>0 ? "tabla ÷ "+per : "", TL2(fil+el+wear)),
+      line("1 adet basma bedeli", per>0 ? "tabla ÷ "+per : "", TL2(unitTot-ex)),
       line("+ Ek malzeme", "halka, paket…", TL2(ex)),
-      h("div",{class:"pc-line pc-tot"}, h("span",null,"1 adet toplam maliyet"), h("span"), h("b",{class:"mono"},TL2(fil+el+wear+ex))),
-      h("span",{class:"muted small"},"Elektrik: "+NUM.format(printerWatt())+" W · "+TL2(kwhPrice())+"/kWh (Ayarlar'dan değişir)"))); };
+      h("div",{class:"pc-line pc-tot"}, h("span",null,"1 adet toplam maliyet"), h("span"), h("b",{class:"mono"},TL2(unitTot))),
+      h("span",{class:"muted small"},"Elektrik: "+NUM.format(printerWatt())+" W · "+TRY_U.format(kwhPrice())+"/kWh (Ayarlar'dan değişir)"))); };
   const upd = () => redrawRes();
-  for (const k of ["grams","hours","price","extra","kg","perPlate","priceShopier","priceEtsy","priceDolap"]) f[k].addEventListener("input",upd);
+  for (const k of ["grams","hours","price","extra","perPlate","priceShopier","priceEtsy","priceDolap"]) f[k].addEventListener("input",upd);
   f.price.addEventListener("input",()=>{ for (const id of chans) chanFld[id].placeholder = "boşsa Türkiye fiyatı"+(num(f.price.value)>0?" ("+TRY.format(num(f.price.value))+")":""); });
   const chanBox = h("div",{class:"full tgt-box",style:"position:relative"}, h("span",null,h("b",null,"Satış yerleri ve fiyatlar"),tip("Hangi yerde satıyorsanız ekleyin. Her fiyatın altında kesinti ve maliyet düşülünce elinize ne kalacağı görünür.")),
     chanWrap, addWrap);
@@ -3054,10 +3100,10 @@ function productForm(p, preset){
   const updTgt = () => { const T=num(tgt.value), c=unitCost();
     if (!(T>0)){ tgtOut.replaceChildren(h("span",{class:"muted small"},"Bir adetten elinize kalmasını istediğiniz tutarı yazın; panel her satış yeri için gereken fiyatı bulur.")); return; }
     const list = [{id:"turkiye",name:"Türkiye"}, ...FEE_CHANNELS.filter(x=>chans.includes(x.id))];
-    tgtOut.replaceChildren(...list.map(ch=>{ const pr = ch.id==="turkiye" ? Math.ceil(T+c) : priceFor(ch.id,T,c); const fld = ch.id==="turkiye" ? f.price : chanFld[ch.id];
+    tgtOut.replaceChildren(...list.map(ch=>{ const pr = ch.id==="turkiye" ? Math.ceil(T+c-1e-9) : priceFor(ch.id,T,c); const fld = ch.id==="turkiye" ? f.price : chanFld[ch.id];
       return h("div",{class:"tgt-row"}, h("span",null,ch.name), h("b",{class:"mono"},TRY.format(pr)),
         h("button",{class:"btn small",type:"button",onclick:()=>{ fld.value=pr; upd(); toast(ch.name+" fiyatı "+TRY.format(pr)+" yapıldı"); }},"Kullan")); })); };
-  for (const k of ["grams","hours","extra","kg","perPlate"]) f[k].addEventListener("input",updTgt);
+  for (const k of ["grams","hours","extra","perPlate"]) f[k].addEventListener("input",updTgt);
   tgt.addEventListener("input",updTgt);
   const tgtBox = h("details",{class:"full tgt-box"}, h("summary",{style:"cursor:pointer;font-weight:700"},"Hedef kârdan fiyat bul"), field("Bir adetten elime kalsın (₺)",tgt), tgtOut);
   tgtBox.addEventListener("toggle",updTgt);
@@ -3072,18 +3118,19 @@ function productForm(p, preset){
     if (id==="fiyat") redrawRes(); if (id==="uretim") syncCg(); const sc = form.closest(".sheet-body") || form.parentElement; if (sc && sc.scrollTo) sc.scrollTo({top:0}); }
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       if (!f.name.value.trim()){ showTab("temel"); f.name.focus(); return; }
+      if (mode==="plate" && !(perNow()>0)){ showTab("uretim"); f.perPlate.focus(); toast("Tablaya kaç adet sığdığını yazın"); return; }
       if (busy){ toast("Fotoğraf yükleniyor, birkaç saniye bekleyin"); return; }
       if (f.category.value==="__new" && !(await addCat())){ toast("Yeni kategorinin adını yazın"); return; }
       const {id:_pid, ...prev} = p||{};
       const body = {...prev, name:f.name.value.trim(),category:f.category.value,material:f.material.value,color:f.color.value.trim(),
-        grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:chans.includes("etsy")?num(f.priceEtsy.value):0,priceDolap:chans.includes("dolap")?num(f.priceDolap.value):0,priceShopier:chans.includes("shopier")?num(f.priceShopier.value):0,channels:chans.slice(),stock:Math.round(num(f.stock.value)),filamentKg:num(f.kg.value),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
+        grams:unitVals().grams,hours:unitVals().hours,extraCost:num(f.extra.value),price:num(f.price.value),priceEtsy:chans.includes("etsy")?num(f.priceEtsy.value):0,priceDolap:chans.includes("dolap")?num(f.priceDolap.value):0,priceShopier:chans.includes("shopier")?num(f.priceShopier.value):0,channels:chans.slice(),stock:Math.round(num(f.stock.value)),produced:Math.max(0,Math.round(num(f.produced.value)))||Math.max(0,Math.round(num(f.stock.value))),perPlate:Math.max(0,Math.round(num(f.perPlate.value))),note:f.note.value.trim(),
         createdAt:d.createdAt||Date.now()};
       const uv = unitVals(), cg = uv.colors.map(x=>({color:x.color, grams:x.grams, ...(x.spoolId?{spoolId:x.spoolId}:{})}));
-      if (cg.length) body.colorGrams = cg; else delete body.colorGrams;
+      if (cg.length){ body.colorGrams = cg; delete body.filamentKg; } else delete body.colorGrams;
       body.entryMode = mode;
       if (mode==="plate"){ body.plateGrams = num(f.grams.value); body.plateHours = num(f.hours.value); body.plateColorGrams = uv.colors.map(x=>({color:x.color, grams:x.raw, ...(x.spoolId?{spoolId:x.spoolId}:{})})); }
       else { delete body.plateGrams; delete body.plateHours; delete body.plateColorGrams; }
-      if (!body.color && cg.length) body.color = cg.map(x=>x.color).join(", ");
+      if (!body.color && cg.length) body.color = cg.map(x=>x.color).filter(c=>c!=="Belirtilmemiş").join(", ");
       if (imgSrc({image:photo})) body.image = photo; else delete body.image;
       if (await save("products", p&&p.id, body)){ closeSheet(); toast(p?"Ürün güncellendi":"Ürün eklendi"); } }},
     ftabs,
@@ -3093,19 +3140,7 @@ function productForm(p, preset){
     field("Not",f.note,true)),
     G("uretim", field(h("span",null,"Tablaya sığan adet",tip("Dilimleyicide bir tablaya kaç adet dizdiğiniz.")),f.perPlate),
     modeBox, modeNote, cgBox,
-    field(gLbl,f.grams), h("label",{class:"f",for:"pHours"},hLbl,f.hours,hOut),
-    field("Filament fiyatı (₺ / kg) · isteğe bağlı",f.kg),
-    (()=>{ const wrap = h("div",{style:"display:grid;gap:6px;align-content:end"});
-      const draw = () => { const cs = cgRows.map(r=>({color:normColor(r.c.value), spoolId:r.spoolId})).filter(c=>c.color && c.color!=="Belirtilmemiş");
-        if (num(f.kg.value)>0){ wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Elle yazdığınız fiyat kullanılıyor. Renklerin kendi fiyatı için kutuyu boşaltın.")); return; }
-        if (!cs.length){ wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Renk eklerseniz her rengin fiyatı stoktaki makaralardan kendiliğinden alınır.")); return; }
-        const miss = cs.filter(c=>!entryKg(c));
-        wrap.replaceChildren(h("p",{class:"muted small",style:"margin:0"},"Seçtiğiniz makaraların fiyatı kullanılıyor:"),
-          h("div",{class:"chips",style:"margin:0"}, cs.map(c=>{ const k = entryKg(c); return h("span",{class:"chip",style:k?"":"border-style:dashed;opacity:.8"}, h("span",{class:"sw",style:"background:"+colorOf(c.color)+";width:10px;height:10px;display:inline-block;border-radius:50%;margin-right:6px"}), c.color+" · "+(k?Math.round(k)+" ₺/kg":"fiyat yok")); })),
-          miss.length ? h("p",{class:"muted small",style:"margin:0"},"Fiyatı olmayan renk için varsayılan ("+Math.round(defaultKgPrice())+" ₺) kullanılır. Filament sayfasında o makaraya fiyat girin.") : null);
-      };
-      priceDraw = draw; draw(); f.kg.addEventListener("input",draw);
-      return wrap; })(),
+    field(gLbl,f.grams), h("div",{class:"f"},hLbl,hBox,hOut),
     field(h("span",null,"Ek malzeme (₺/adet)",tip("Anahtarlık halkası, zincir, paketleme gibi baskı dışı masraflar.")),f.extra), h("div",{class:"full"},calc)),
     G("fiyat", chanBox, tgtBox),
     h("button",{type:"submit",hidden:true}));
@@ -3205,7 +3240,7 @@ function saleForm(s){
       h("span",null,"Tutar: ",h("b",{class:"mono"},TRY.format(saleGross(t)))),
       h("span",null,plat(t.platform).name+" kesintisi: ",h("b",{class:"mono"},"−"+TRY.format(saleFee(t)))),
       h("span",null,"Net kâr: ",h("b",{class:"mono"},TRY.format(saleNet(t))))); };
-  const setPrice = () => { const p=productById(f.product.value); if (p) f.price.value = channelPrice(p, f.platform.value); updFee(); };
+  const setPrice = () => { const p=productById(f.product.value); if (p) f.price.value = decStr(channelPrice(p, f.platform.value)); updFee(); };
   f.product.addEventListener("change", setPrice);
   f.platform.addEventListener("change", ()=>{ setPrice(); if (!isEdit) f.status.value = f.platform.value==="elden" ? "teslim" : "alindi"; });
   f.qty.addEventListener("input", updFee); f.price.addEventListener("input", updFee);

@@ -433,6 +433,8 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 
 .notice{background:var(--amber-soft);color:var(--ink);border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:.9rem}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:60;font-size:.9rem;max-width:calc(100% - 32px);box-shadow:var(--shadow-lg)}
+body:has(.overlay) .upd-bar{display:none}
+.upd-bar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;background:var(--surface);color:var(--ink);border:1px solid var(--accent);border-radius:14px;padding:8px 10px 8px 14px;font-size:.9rem;box-shadow:var(--shadow-lg);width:max-content;max-width:calc(100% - 24px)}
 @media (min-width:900px){.toast{bottom:24px;left:calc(50% + var(--side)/2)}}
 .example-tag{font-size:.7rem;color:var(--amber);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .seg{display:inline-flex;gap:2px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
@@ -567,6 +569,7 @@ const NAV = [
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 // Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
+const APP_VERSION = "otin3d-v2-15"; // must equal CACHE in sw.js
 const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
 const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
@@ -1458,8 +1461,9 @@ function bumpStock(p, d){
   if (d>0){ p.produced = producedOf(p)+d; stockMade[p.id] = (stockMade[p.id]||0)+d; }
   p.stock = cur; render();
   clearTimeout(stockTimers[p.id]);
-  stockTimers[p.id] = setTimeout(async ()=>{ const {id,...rest}=p; const made = stockMade[id]||0; stockMade[id] = 0;
-    if (await save("products",id,rest)) logPrint(p, made, "stok"); }, 600);
+  const tm = stockTimers[p.id] = setTimeout(async ()=>{ const {id,...rest}=p; const made = stockMade[id]||0; stockMade[id] = 0;
+    if (await save("products",id,rest)) await logPrint(p, made, "stok");
+    if (stockTimers[id]===tm) delete stockTimers[id]; }, 600);
 }
 
 // ----- Content calendar -----
@@ -2060,7 +2064,7 @@ function filamentCard(f){
   const ringCol = rgb && Math.max(...rgb)<64 ? "#000" : col;   // near-black would melt into the dark card
   return h("article",{class:"card"},
     h("div",{class:"spool"},
-      h("div",{class:"ring",style:"--c:"+ringCol+";--p:"+pc.toFixed(1)}, h("span",null,"%"+Math.round(pc))),
+      h("div",{class:"ring",style:(ringCol==="#000"?"--edge:color-mix(in srgb,var(--ink) 80%,transparent);":"")+"--c:"+ringCol+";--p:"+pc.toFixed(1)}, h("span",null,"%"+Math.round(pc))),
       h("div",{style:"min-width:0"},
         h("div",{class:"muted small"},[f.material,f.brand].filter(Boolean).join(" · ")),
         h("h3",null,f.name||"Makara"),
@@ -3355,6 +3359,7 @@ function settingsForm(){
     h("p",{class:"muted full",style:"margin:0;font-size:.85rem"},"Varsayılanlar 2026 sonu itibarıyla internetteki yaygın oranlardan alınmış tahminlerdir. Kendi satıcı panelinizdeki gerçek oranlarla güncelleyin. Instagram'dan IBAN ile yapılan satışlarda kesinti yoktur; Shopier linkiyle ödenen siparişi Shopier olarak kaydedin."),
     feeBlocks,
     h("button",{type:"submit",hidden:true}));
+  form.append(h("p",{class:"muted small full",style:"margin:0"},"Sürüm: "+APP_VERSION.replace("otin3d-v","").replace("-",".")));
   openSheet("Ayarlar", form, h("div",{class:"sheet-foot"},
     h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
     h("button",{class:"btn primary",type:"button",onclick:()=>form.requestSubmit()},"Kaydet")));
@@ -3369,7 +3374,29 @@ buildNav();
 render();
 sampleState = "off";
 boot().catch(e => { console.error(e); state.mode = "local"; render(); });
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
+// ----- Self-update: open tabs notice a new release; reload on their own unless something is being typed or saved -----
+let updBusy = false, updLast = 0;
+const pageBusy = () => !!openOverlay || Object.keys(stockTimers).length>0 || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"");
+function updateBar(){
+  if (document.querySelector(".upd-bar")) return;
+  document.body.append(h("div",{class:"upd-bar",role:"status"}, h("span",null,"Panelin yeni sürümü hazır"),
+    h("button",{class:"btn small primary",type:"button",onclick:()=>location.reload()},"Yenile")));
+}
+async function checkUpdate(){
+  if (updBusy || document.hidden || Date.now()-updLast<60000) return;
+  updBusy = true; updLast = Date.now();
+  try {
+    const m = /otin3d-v[\d-]+/.exec(await (await fetch("sw.js",{cache:"no-store"})).text());
+    if (m && m[0]!==APP_VERSION && (await (await fetch("index.html",{cache:"no-store"})).text()).includes('APP_VERSION = "'+m[0]+'"')){
+      let tried = ""; try { tried = sessionStorage.getItem("otin3d-upd")||""; } catch(e){}
+      if (pageBusy() || tried===m[0]) updateBar();
+      else { try { sessionStorage.setItem("otin3d-upd", m[0]); } catch(e){} location.reload(); }
+    }
+  } catch(e){} finally { updBusy = false; }
+}
+document.addEventListener("visibilitychange",checkUpdate); window.addEventListener("focus",checkUpdate); window.addEventListener("pageshow",checkUpdate);
+setInterval(checkUpdate, 5*60000); setTimeout(checkUpdate, 3000);
 })();
 </script>
 </body>

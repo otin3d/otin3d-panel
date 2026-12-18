@@ -278,6 +278,7 @@ label.f,div.f{position:relative}
 .sl-ph img{width:100%;height:100%;object-fit:cover}
 .sl-main{display:grid;gap:2px;min-width:0}
 .card[hidden]{display:none}
+.cards:has(.pc-detail){align-items:start}
 .sl-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-stock{display:grid;justify-items:start;gap:4px}
 .sl-c{display:grid;justify-items:end;gap:1px}
@@ -570,7 +571,7 @@ const NAV = [
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 // Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
-const APP_VERSION = "otin3d-v2-19"; // must equal CACHE in sw.js
+const APP_VERSION = "otin3d-v2-20"; // must equal CACHE in sw.js
 const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
 const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
@@ -740,6 +741,22 @@ function nextStep(s){ const i=ORDER_STEPS.findIndex(x=>x.id===orderStatus(s)); r
 function fmtHours(x){ const m=Math.round(num(x)*60); const hh=Math.floor(m/60), mm=m%60; return hh ? hh+" sa"+(mm?" "+mm+" dk":"") : mm+" dk"; }
 // Units this order currently holds out of product stock (older records: assume a live order took its qty).
 function takenOf(s){ return s && s.stockTaken!=null ? num(s.stockTaken) : (s && isLive(s) ? num(s.qty) : 0); }
+// Stock below zero only makes sense for orders still to be delivered. If it is lower than that, production was
+// never added to stock; the right number is produced − sold (never below what open orders are waiting for).
+function takenFor(pid, onlyOpen){ return state.sales.reduce((a,s)=>a+(s.productId===pid && (!onlyOpen || isOpen(s)) ? takenOf(s) : 0),0); }
+function expectedStock(p, produced){ return Math.max(-takenFor(p.id,true), produced-takenFor(p.id)); }
+function realStock(p){ const s = num(p.stock); return s>=0 || -s<=takenFor(p.id,true) ? s : expectedStock(p, producedOf(p)); }
+const stockWrong = p => realStock(p)!==num(p.stock);
+function fixStock(p){
+  const to = realStock(p), made = Math.max(producedOf(p), takenFor(p.id)+to);
+  openSheet("Stoğu düzelt", h("div",{style:"display:grid;gap:10px"},
+      h("p",{style:"margin:0"},h("b",null,p.name)),
+      h("p",{style:"margin:0"},"Üretilen "+made+", satılan "+soldStats(p).sold+". Stok "+to+" olmalı ama "+num(p.stock)+" görünüyor."),
+      h("p",{class:"muted small",style:"margin:0"},"Sadece stok sayısı düzelir. Satışlar ve kâr değişmez, filament düşmez.")),
+    h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"),
+      h("button",{class:"btn primary",type:"button",onclick:async()=>{ const {id,...rest} = productById(p.id)||p;
+        if (await save("products", id, {...rest, stock:to, produced:made})){ closeSheet(); toast(p.name+": stok "+to+" adet"); } }},"Stoğu "+to+" yap")));
+}
 async function adjustStock(pid, delta){
   if (!pid || !delta) return;
   const p = productById(pid); if (!p) return;
@@ -1229,7 +1246,9 @@ function orderCard(s){
       h("div",{class:"row",style:"gap:6px"}, advanceBtn(s), h("button",{class:"btn small ghost",type:"button",onclick:()=>saleForm(s)},"Düzenle"))));
 }
 function kpi(label, value, sub){ return h("div",{class:"kpi"},h("div",{class:"label"},label),h("div",{class:"value"},value),h("div",{class:"sub"},sub)); }
-function stockPill(p){ const s=num(p.stock); return s<0 ? h("span",{class:"pill out"},(-s)+" sipariş bekliyor") : s<=0 ? h("span",{class:"pill out"},"Basılmalı") : s<=3 ? h("span",{class:"pill low"},s+" adet kaldı") : h("span",{class:"pill"},s+" adet"); }
+function stockPill(p){ const s=num(p.stock);
+  if (stockWrong(p)) return state.readOnly ? h("span",{class:"pill low"},"Stok hatalı") : h("button",{class:"btn small",type:"button",onclick:()=>fixStock(p)},"Stoğu düzelt");
+  return s<0 ? h("span",{class:"pill out"},(-s)+" sipariş bekliyor") : s<=0 ? h("span",{class:"pill out"},"Basılmalı") : s<=3 ? h("span",{class:"pill low"},s+" adet kaldı") : h("span",{class:"pill"},s+" adet"); }
 function postRow(p){
   const d = parseYmd(p.date);
   return h("div",{class:"list-item"},
@@ -1393,7 +1412,7 @@ function stockList(list){
             h("button",{type:"button","aria-label":p.name+" stoğu azalt",onclick:()=>bumpStock(p,-1)},"−"),
             h("button",{type:"button",class:"sl-cnt","aria-label":p.name+" stok sayımı",title:"Dokunun: elinizdeki adedi yazın",onclick:()=>stockCount(p)},String(st)),
             h("button",{type:"button","aria-label":p.name+" stoğu artır",onclick:()=>bumpStock(p,1)},"+")),
-          st<=0 ? h("span",{class:"sl-tag out"},"Tükendi") : st<=3 ? h("span",{class:"sl-tag low"},"Azaldı") : h("span",{class:"muted small"},"adet elimde")),
+          stockWrong(p) && !state.readOnly ? h("button",{class:"btn small",type:"button",onclick:()=>fixStock(p)},"Stoğu düzelt") : st<=0 ? h("span",{class:"sl-tag out"},"Tükendi") : st<=3 ? h("span",{class:"sl-tag low"},"Azaldı") : h("span",{class:"muted small"},"adet elimde")),
         h("div",{class:"sl-main",role:"button",tabindex:"0",title:"Ürünü aç",style:"cursor:pointer",onclick:()=>productForm(p),onkeydown:e=>{ if (e.key==="Enter") productForm(p); }}, h("b",null,p.name), h("span",null,h("span",{class:"cat-tag",style:"background:"+catColor(p.category)},p.category||"Diğer"))),
         h("div",{class:"sl-costs"},
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},NUM.format(num(p.grams))+" g")),
@@ -1609,7 +1628,7 @@ function printRows(){
   const target = targetStock();
   return activeProducts().map(p=>{
     const hasPer = num(p.perPlate)>0, per = hasPer ? Math.round(num(p.perPlate)) : 1;
-    const stock = num(p.stock), owed = Math.max(0,-stock), need = Math.max(0, target-stock);
+    const stock = realStock(p), owed = Math.max(0,-stock), need = Math.max(0, target-stock);
     const plates = need>0 ? Math.ceil(need/per) : 0, units = plates*per;
     return {p, hasPer, per, stock, owed, need, plates, units, hours:units*num(p.hours), grams:units*num(p.grams)};
   }).filter(r=>r.plates>0).sort((a,b)=> b.owed-a.owed || a.stock-b.stock || b.hours-a.hours);
@@ -3018,6 +3037,18 @@ function productForm(p, preset){
     perPlate: inp("pPer", d.perPlate||"", {type:"number",min:"1",step:"1",inputmode:"numeric",placeholder:"ör. 7"}),
     note: h("textarea",{class:"i",id:"pNote",placeholder:"Ölçü, kişiselleştirme seçenekleri, baskı ayarı…"})
   };
+  // Produced units must also be in stock: filled in for a new product, offered with one tap for an existing one.
+  const stockHint = h("div",{class:"full note-soft",hidden:true});
+  let stockTyped = false, prodTyped = false;
+  const updStock = () => { const made = Math.max(0,Math.round(num(f.produced.value)));
+    if (!p){ if (!stockTyped) f.stock.value = String(made); return; }
+    const want = expectedStock(p, made), now = Math.round(num(f.stock.value));
+    stockHint.hidden = stockTyped || want===now || !(prodTyped || stockWrong(p));
+    stockHint.replaceChildren("Üretilen "+made+", satılan "+soldStats(p).sold+". Stok "+want+" olmalı, şu an "+now+" yazıyor. ",
+      h("button",{class:"btn small",type:"button",onclick:()=>{ f.stock.value = String(want); stockHint.hidden = true; }},"Stoğu "+want+" yap")); };
+  f.stock.addEventListener("input",()=>{ stockTyped = true; updStock(); });
+  f.produced.addEventListener("input",()=>{ prodTyped = true; updStock(); });
+  if (p) updStock();
   f.note.value = str(d.note);
   // "+ Yeni kategori ekle…" → inline name box; saved into settings.categories
   const newCat = h("input",{class:"i",id:"pNewCat",placeholder:"ör. Magnet, Kolye, Saksı","aria-label":"Yeni kategori adı"});
@@ -3318,7 +3349,7 @@ function productForm(p, preset){
     ftabs,
     G("temel", photoBox, field("Ürün adı",f.name,true), h("div",{class:"f"}, h("label",{for:"pCat"},"Kategori"), f.category, newCatBox), field("Malzeme",f.material),
     field("Renk",f.color), field("Stok (adet)",f.stock),
-    field(h("span",null,"Bugüne kadar üretilen (adet)",tip("Baskı planında “1 tabla basıldı” ve stoktaki + düğmesi bu sayıyı kendiliğinden artırır.")),f.produced),
+    field(h("span",null,"Bugüne kadar üretilen (adet)",tip("Baskı planında “1 tabla basıldı” ve stoktaki + düğmesi bu sayıyı kendiliğinden artırır.")),f.produced), stockHint,
     field("Not",f.note,true)),
     G("uretim", field(h("span",null,"Tablaya sığan adet",tip("Dilimleyicide bir tablaya kaç adet dizdiğiniz.")),f.perPlate),
     modeBox, modeNote, cgBox,

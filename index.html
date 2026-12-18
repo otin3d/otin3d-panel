@@ -334,8 +334,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 /* filament */
 .spool{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
-.ring{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--surface-2) 0)}
-.ring span{width:58px;height:58px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-family:var(--f-mono);font-size:.8rem;font-weight:600}
+/* thin edge so black (dark theme) and white (light theme) filament stay visible */
+:root,body{--edge:color-mix(in srgb,var(--ink) 42%,transparent)}
+.ring{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),color-mix(in srgb,var(--ink) 24%,var(--surface)) 0);box-shadow:0 0 0 1.5px var(--edge)}
+.ring span{box-shadow:0 0 0 1.5px var(--edge);width:58px;height:58px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-family:var(--f-mono);font-size:.8rem;font-weight:600}
 
 /* listing kit */
 .kit{display:grid;gap:12px}
@@ -361,7 +363,7 @@ details.tgt-box > summary{list-style:revert}
 .mcol small{font-size:.72rem;color:var(--muted)}
 .mcol.cur small{color:var(--ink);font-weight:700}
 .legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend i{box-shadow:0 0 0 1px var(--edge);display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .star{display:flex;gap:14px;align-items:center}
 
 /* tiles (more / new) */
@@ -443,15 +445,15 @@ textarea.i{resize:vertical;min-height:90px;line-height:1.45}
 .chart .bcol{display:grid;grid-template-rows:1fr auto;gap:6px;height:100%;min-width:0;text-align:center}
 .chart .bwrap{display:flex;align-items:flex-end;justify-content:center;height:100%;min-height:0;min-width:0;position:relative;border-bottom:1px solid var(--line)}
 .chart .stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:stretch;flex:0 0 auto;width:80%;max-width:34px;max-height:100%;border-radius:7px 7px 3px 3px;overflow:hidden;background:var(--surface-2)}
-.chart .stack i{display:block;min-height:0}
+.chart .stack i{box-shadow:inset 0 0 0 1px var(--edge);display:block;min-height:0}
 .chart small{font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:visible;display:flex;justify-content:center;min-height:1.1em}
 .chart .bcol.cur small{color:var(--ink);font-weight:700}
 .chart .bcol:hover .stack{outline:2px solid var(--accent-soft)}
-.sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);vertical-align:-2px;flex:none}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--edge);vertical-align:-2px;flex:none}
 .ctable td{vertical-align:top}
 .ctable .prods{font-size:.8rem;color:var(--muted)}
 .share{height:6px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin-top:4px}
-.share i{display:block;height:100%}
+.share i{border-radius:4px;box-shadow:inset 0 0 0 1px var(--edge);display:block;height:100%}
 .note-soft{background:var(--sky-soft);border-radius:12px;padding:10px 14px;font-size:.86rem;margin-bottom:16px}
 .trash-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .trash-row:first-child{border-top:0}
@@ -2054,9 +2056,11 @@ function filamentCard(f){
   const full = num(f.spool)||1000, g = Math.max(0,num(f.grams)), pc = Math.max(0,Math.min(100,g/full*100));
   const th = state.settings.filamentLow==null ? 200 : num(state.settings.filamentLow);
   const col = /^#[0-9a-f]{6}$/i.test(str(f.hex)) ? f.hex : safeColor(f.name);
+  const rgb = /^#[0-9a-f]{6}$/i.test(col) ? [1,3,5].map(i=>parseInt(col.slice(i,i+2),16)) : null;
+  const ringCol = rgb && Math.max(...rgb)<64 ? "#000" : col;   // near-black would melt into the dark card
   return h("article",{class:"card"},
     h("div",{class:"spool"},
-      h("div",{class:"ring",style:"--c:"+col+";--p:"+pc.toFixed(1)}, h("span",null,"%"+Math.round(pc))),
+      h("div",{class:"ring",style:"--c:"+ringCol+";--p:"+pc.toFixed(1)}, h("span",null,"%"+Math.round(pc))),
       h("div",{style:"min-width:0"},
         h("div",{class:"muted small"},[f.material,f.brand].filter(Boolean).join(" · ")),
         h("h3",null,f.name||"Makara"),

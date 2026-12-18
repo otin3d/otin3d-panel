@@ -569,7 +569,7 @@ const NAV = [
 const BOTTOM = ["panel","satislar","urunler","rapor"];
 const VIEWS = NAV.map(n=>n.id);
 // Money: whole amounts without kuruş, everything else with 2 decimals, so shown numbers always add up.
-const APP_VERSION = "otin3d-v2-16"; // must equal CACHE in sw.js
+const APP_VERSION = "otin3d-v2-17"; // must equal CACHE in sw.js
 const TRY_0 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:0});
 const TRY_2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",minimumFractionDigits:2,maximumFractionDigits:2});
 const rnd = (v,d) => { const k = 10**d, x = Number(v)*k; return isFinite(x) ? Math.round(x+Math.sign(x)*1e-7)/k+0 : 0; };
@@ -608,10 +608,10 @@ let db = null, sample = null;
 let sampleState = "pending"; // pending | ready | off
 
 // ---------- helpers ----------
-const MONEY_IDS = /^(pPrice|sPrice|buPrice|buExtra|flPrice|idPrice|pTarget|stKg|nsPrice)/;
+const MONEY_IDS = /^(pPrice|sPrice|buPrice|buExtra|flPrice|idPrice|pTarget|stKg|nsPrice|pGrams|flGrams|flSpool|buSpool|fuG|idGrams|cgG)/;
 document.addEventListener("input",e=>{ const el = e.target; if (!el.dataset || el.dataset.dec==null) return;
   const v = el.value.replace(/[^0-9.,]/g,""); if (v!==el.value) el.value = v; },true);
-// "1.250" in a money field means 1250, not 1,25
+// "1.250" in a money or gram field means 1250, not 1,25 (slicers print 2 decimals)
 document.addEventListener("change",e=>{ const el = e.target; if (!el.dataset || el.dataset.dec==null || !MONEY_IDS.test(el.id)) return;
   if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(el.value)){ el.value = el.value.replace(/\./g,""); el.dispatchEvent(new Event("input",{bubbles:true})); } },true);
 function h(tag, attrs, ...kids){
@@ -706,10 +706,19 @@ function kgPriceOf(p){
   return defaultKgPrice();
 }
 const kgSource = p => validColors(p).length ? " (makaraların fiyatından)" : num(p && p.filamentKg)>0 ? " (bu ürüne özel)" : colorNames(p).some(colorKg) ? " (renklerin ortalaması)" : " (varsayılan)";
-function costOf(p){
-  const s = state.settings;
-  return num(p.grams)/1000*kgPriceOf(p) + kwhOf(p.hours)*kwhPrice() + num(p.hours)*num(s.hourCost) + num(p.extraCost);
+// Rounds each part to kuruş so that the parts add up exactly to `total` (the largest part takes the difference).
+function fitSum(vals, total){
+  const r = vals.map(v=>rnd(v,2)), diff = rnd(total - r.reduce((a,x)=>a+x,0),2);
+  if (diff && r.length){ const i = r.indexOf(Math.max(...r)); r[i] = rnd(r[i]+diff,2); }
+  return r;
 }
+// Cost of one piece: filament, electricity, machine share, extras and their total, all in whole kuruş.
+function costParts(p){
+  const raw = [num(p.grams)/1000*kgPriceOf(p), kwhOf(p.hours)*kwhPrice(), num(p.hours)*num(state.settings.hourCost)];
+  const ex = rnd(num(p.extraCost),2), base = rnd(raw.reduce((a,x)=>a+x,0),2), [fil, el, wear] = fitSum(raw, base), total = rnd(base+ex,2);   // the typed extra cost is never adjusted
+  return {fil, el, wear, ex, total};
+}
+function costOf(p){ return costParts(p).total; }
 function marginOf(p){ const price=num(p.price); return price>0 ? (price-costOf(p))/price*100 : 0; }
 function feeRule(ch){ const f=(state.settings.fees||{})[ch]; return DEFAULT_FEES[ch] ? {...DEFAULT_FEES[ch], ...(f||{})} : null; }
 // Commission for one payment of `gross` TL on channel `ch` (0 for channels without fees, e.g. Instagram DM / IBAN).
@@ -733,6 +742,7 @@ function takenOf(s){ return s && s.stockTaken!=null ? num(s.stockTaken) : (s && 
 async function adjustStock(pid, delta){
   if (!pid || !delta) return;
   const p = productById(pid); if (!p) return;
+  if (stockPend[pid]){ stockPend[pid].stock += delta; applyPend(); render(); return; }   // saved together with the pending taps
   const {id,...rest} = p;
   await save("products", id, {...rest, stock:num(p.stock)+delta});
 }
@@ -748,9 +758,16 @@ function deleteSale(s){
         const back = tk>0 && p && cb.checked;
         if (await remove("sales", s.id, back ? {restock:tk, productId:p.id} : null)){ if (back) await adjustStock(p.id, tk); toast("Geri dönüşüm kutusuna taşındı"); } }},"Sil")));
 }
-function saleGross(s){ return isLive(s) ? num(s.qty)*num(s.unitPrice) : 0; }
+function saleGross(s){ return isLive(s) ? rnd(num(s.qty)*num(s.unitPrice),2) : 0; }
 function saleFee(s){ if (!isLive(s)) return 0; return s.platform==="dolap" ? num(s.qty)*feeFor("dolap", num(s.unitPrice)) : feeFor(s.platform, saleGross(s)); }
-function saleNet(s){ if (!isLive(s)) return 0; const p=productById(s.productId); return saleGross(s) - saleFee(s) - num(s.qty)*(p?costOf(p):0); }
+// Cost of one sold piece. A deleted product keeps its cost (from the order itself or the recycle bin) so old profits stay right.
+function soldCost(s){
+  const p = productById(s.productId); if (p) return costOf(p);
+  if (s.unitCost!=null) return num(s.unitCost);
+  const t = (state.trash||[]).find(x=>x.col==="products" && x.docId===s.productId);
+  return t ? costOf(t.data||{}) : 0;
+}
+function saleNet(s){ return isLive(s) ? rnd(saleGross(s) - saleFee(s) - num(s.qty)*soldCost(s),2) : 0; }
 function toast(msg){
   const t = h("div",{class:"toast",role:"status"},msg);
   document.body.append(t); setTimeout(()=>t.remove(), 2600);
@@ -766,6 +783,7 @@ async function save(col, id, data){
     try{
       if (id) await db.collection(col).doc(id).set(body);
       else await db.collection(col).add(body);
+      if (id && Array.isArray(state[col])){ const i = state[col].findIndex(x=>x.id===id); if (i>=0) state[col][i] = {...body, id}; if (col==="products") applyPend(); }
       markDirty();
       return true;
     }catch(e){ return writeFailed(e); }
@@ -783,6 +801,8 @@ async function remove(col, id, meta){
     const entry = {col, docId:id, data, deletedAt:Date.now(), by:me?me.email:""};
     if (meta) entry.meta = meta;
     if (!(await save("trash", tid, entry))) return false;
+    if (col==="products"){ const uc = costOf(item);
+      for (const x of state.sales.filter(x=>x.productId===id)){ const {id:sid, ...rest} = x; await save("sales", sid, {...rest, unitCost:uc}); } }
   }
   return hardRemove(col, id);
 }
@@ -867,6 +887,7 @@ function startDb(){
   for (const col of COLS){
     db.collection(col).onSnapshot(snap=>{
       state[col] = snap.docs.map(d=>({...d.data(), id:d.id}));
+      if (col==="products") applyPend();
       if (!snap.metadata.fromCache) state.loaded[col] = true;
       if (COLS.every(c=>state.loaded[c])){ clearTimeout(timer); state.slow = false; }
       render();
@@ -1357,7 +1378,7 @@ function stockList(list){
   return h("div",{class:"panel stock-list"},
     h("div",{class:"sl-row sl-head"}, h("span"), h("span",null,"Stok"), h("span",null,"Ürün"), h("span",{class:"r"},"Filament"), h("span",{class:"r"},"Elektrik"), h("span",{class:"r"},"Maliyet")),
     rows.map(p=>{ const st=num(p.stock), src=imgSrc(p);
-      const fil = num(p.grams)/1000*kgPriceOf(p), el = kwhOf(p.hours)*kwhPrice(), tot = costOf(p);
+      const {fil, el, wear, total:tot} = costParts(p);
       const cls = st<=0 ? "out" : st<=3 ? "low" : "";
       return h("div",{class:"sl-row "+cls},
         thumb(p,"sl-ph"),
@@ -1372,7 +1393,7 @@ function stockList(list){
         h("div",{class:"sl-costs"},
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Filament"), h("b",{class:"mono"},TL2.format(fil)), h("span",{class:"muted small"},NUM.format(num(p.grams))+" g")),
         h("div",{class:"sl-c"}, h("span",{class:"lbl"},"Elektrik"), h("b",{class:"mono"},TL2.format(el)), h("span",{class:"muted small"},num(p.hours)>0?fmtHours(num(p.hours)):"—")),
-        h("div",{class:"sl-c sl-tot"}, h("span",{class:"lbl"},"Maliyet"), h("b",{class:"mono"},TL2.format(tot)), h("span",{class:"muted small"},[num(p.extraCost)>0 && "+ ek malz. "+TL2.format(num(p.extraCost)), num(p.hours)*num(state.settings.hourCost)>0 && "+ makine payı "+TL2.format(num(p.hours)*num(state.settings.hourCost))].filter(Boolean).join(" ")||"1 adet")))); }),
+        h("div",{class:"sl-c sl-tot"}, h("span",{class:"lbl"},"Maliyet"), h("b",{class:"mono"},TL2.format(tot)), h("span",{class:"muted small"},[num(p.extraCost)>0 && "+ ek malz. "+TL2.format(num(p.extraCost)), wear>0 && "+ makine payı "+TL2.format(wear)].filter(Boolean).join(" ")||"1 adet")))); }),
     h("p",{class:"muted small",style:"margin:10px 2px 0"},"Maliyetler 1 adet içindir."));
 }
 function archiveProducts(ids){
@@ -1453,16 +1474,24 @@ function safeColor(c){
   for (const [k,v] of Object.entries(COLOR_WORDS)) if (s.includes(k)) return v;
   return "var(--surface-2)";
 }
-let stockTimers = {}, stockMade = {};
+// +/- taps are collected for a moment and saved together; live updates arriving meanwhile must not undo them.
+let stockTimers = {}, stockPend = {};
+function applyPend(){ for (const id in stockPend){ const p = productById(id), q = stockPend[id]; if (p){ p.stock = q.stock; if (q.produced!=null) p.produced = q.produced; } } }
 function bumpStock(p, d){
-  const old = num(p.stock);
-  const cur = (d<0 && old<=0) ? old : old+d;
-  if (cur===old) return;
-  if (d>0){ p.produced = producedOf(p)+d; stockMade[p.id] = (stockMade[p.id]||0)+d; }
-  p.stock = cur; render();
-  clearTimeout(stockTimers[p.id]);
-  const tm = stockTimers[p.id] = setTimeout(async ()=>{ const {id,...rest}=p; const made = stockMade[id]||0; stockMade[id] = 0;
-    if (await save("products",id,rest)) await logPrint(p, made, "stok");
+  const id = p.id, had = p.produced!=null && p.produced!=="";
+  const q0 = stockPend[id] || {stock:num(p.stock), produced:had?num(p.produced):null, made:0, base:{stock:p.stock, produced:p.produced}};
+  if (d<0 && q0.stock<=0) return;
+  const q = {...q0, stock:q0.stock+d};
+  if (d>0){ q.produced = (q0.produced!=null ? q0.produced : producedOf(p))+d; q.made += d; }
+  else if (q0.made>0){ q.made += d; q.produced += d; }   // "−" right after "+" takes the mistaken tap back
+  stockPend[id] = q; applyPend(); render();
+  clearTimeout(stockTimers[id]);
+  const tm = stockTimers[id] = setTimeout(async ()=>{
+    const cur = stockPend[id], made = cur.made; cur.made = 0;
+    const {id:_i,...rest} = productById(id)||p;
+    const ok = await save("products", id, {...rest, stock:cur.stock, ...(cur.produced!=null?{produced:cur.produced}:{})});
+    if (stockPend[id]===cur){ delete stockPend[id]; if (!ok){ const f = productById(id); if (f){ f.stock = cur.base.stock; f.produced = cur.base.produced; } render(); } }
+    if (ok) await logPrint(productById(id)||p, made, "stok");
     if (stockTimers[id]===tm) delete stockTimers[id]; }, 600);
 }
 
@@ -1536,8 +1565,9 @@ function viewSales(){
 }
 
 // ----- Print plan -----
+const targetStock = () => state.settings.targetStock==null || state.settings.targetStock==="" ? 10 : num(state.settings.targetStock);
 function printRows(){
-  const target = num(state.settings.targetStock) || 10;
+  const target = targetStock();
   return activeProducts().map(p=>{
     const hasPer = num(p.perPlate)>0, per = hasPer ? Math.round(num(p.perPlate)) : 1;
     const stock = num(p.stock), owed = Math.max(0,-stock), need = Math.max(0, target-stock);
@@ -1545,9 +1575,13 @@ function printRows(){
     return {p, hasPer, per, stock, owed, need, plates, units, hours:units*num(p.hours), grams:units*num(p.grams)};
   }).filter(r=>r.plates>0).sort((a,b)=> b.owed-a.owed || a.stock-b.stock || b.hours-a.hours);
 }
+const plateBusy = new Set();   // a double tap must not log the plate twice
 async function platePrinted(r){
-  const {id,...rest} = r.p;
-  if (await save("products", id, {...rest, stock:num(r.p.stock)+r.per, produced:producedOf(r.p)+r.per})){ toast(r.p.name+": stok +"+r.per); logPrint(r.p, r.per, "tabla"); }
+  const p = productById(r.p.id); if (!p || plateBusy.has(p.id)) return;
+  plateBusy.add(p.id);
+  try { const {id,...rest} = p;
+    if (await save("products", id, {...rest, stock:num(p.stock)+r.per, produced:producedOf(p)+r.per})){ toast(p.name+": stok +"+r.per); await logPrint(p, r.per, "tabla"); }
+  } finally { plateBusy.delete(r.p.id); }
 }
 // ----- Production log: every printed batch is stored with its date, machine hours and grams per filament color -----
 // Filament spools of one color: exact name match first, else a name that contains the color word ("Kırmızı PLA", "Elegoo kırmızı").
@@ -1572,30 +1606,33 @@ function printEntry(p, qty, date, kind){
   return {date:date||today(), at:Date.now(), productId:p.id, name:p.name, qty, hours:qty*num(p.hours), grams:qty*num(p.grams),
     filamentCost:qty*num(p.grams)/1000*kgPriceOf(p), colors:cs.parts.map(c=>({color:c.color, grams:c.grams*qty, ...(c.spoolId?{spoolId:c.spoolId}:{})})), est:cs.est, kind:kind||"tabla"};
 }
-async function logPrint(p, qty, kind){
-  if (!p || !(qty>0)) return;
-  const e = printEntry(p, qty, today(), kind);
-  if (!(await save("prints", null, e))) return;
-  if (state.settings.autoFilament===false) return;
-  // Deduct the used grams from the matching color in filament stock (first spool of that color with grams left).
-  // Colors that share a spool are summed first, so no deduction overwrites another.
+// Which spool gives how much: the chosen spool, else the first spool of that color with grams left.
+// Colors that share a spool are summed first, so no deduction overwrites another.
+function filamentPlan(e){
   const use = new Map();
   for (const c of e.colors){
-    const chosen = spoolById(c.spoolId), same = filamentsOfColor(c.color);
-    const fl = chosen || same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
+    const same = filamentsOfColor(c.color), fl = spoolById(c.spoolId) || same.find(f=>num(f.grams)>0) || same[0]; if (!fl) continue;
     use.set(fl.id, (use.get(fl.id)||0)+num(c.grams));
   }
-  for (const [fid, g] of use){
-    const fl = spoolById(fid); if (!fl) continue;
-    const {id,...rest} = fl, next = {...rest, grams:Math.max(0, rnd(num(fl.grams)-g,3))};
-    if (await save("filaments", fid, next)){ const k = state.filaments.findIndex(x=>x.id===fid); if (k>=0) state.filaments[k] = {...next, id:fid}; }
-  }
+  return [...use].map(([id,g])=>({id, g:rnd(Math.min(g, Math.max(0,num(spoolById(id).grams))),3)})).filter(x=>x.g>0);
+}
+async function moveFilament(used, sign){
+  for (const u of used||[]){ const fl = spoolById(u.id); if (!fl) continue;
+    const {id,...rest} = fl; await save("filaments", u.id, {...rest, grams:Math.max(0, rnd(num(fl.grams)+sign*num(u.g),3))}); }
+}
+async function logPrint(p, qty, kind, date){
+  if (!p || !(qty>0)) return false;
+  const e = printEntry(p, qty, date||today(), kind);
+  if (state.settings.autoFilament!==false){ const used = filamentPlan(e); if (used.length) e.used = used; }
+  if (!(await save("prints", null, e))) return false;
+  await moveFilament(e.used, -1);
+  return true;
 }
 const kwhPrice = () => num(state.settings.kwhPrice)>0 ? num(state.settings.kwhPrice) : 4;
 const printerWatt = () => num(state.settings.printerWatt)>0 ? num(state.settings.printerWatt) : 130;
 const kwhOf = hours => num(hours)*printerWatt()/1000;
 function viewPrint(){
-  const target = num(state.settings.targetStock) || 10;
+  const target = targetStock();
   const rows = printRows();
   const totH = rows.reduce((a,r)=>a+r.hours,0), totG = rows.reduce((a,r)=>a+r.grams,0), totP = rows.reduce((a,r)=>a+r.plates,0);
   const owedTotal = rows.reduce((a,r)=>a+r.owed,0);
@@ -2167,7 +2204,7 @@ function buyForm(b0){
   const lists = [h("datalist",{id:"buBrandList"}, brandsKnown.map(x=>h("option",{value:x}))), h("datalist",{id:"buColorList"}, colorsKnown.map(x=>h("option",{value:x})))];
   const sum = h("div",{class:"calc full"});
   const upd = () => { const t={qty:f.qty.value, unitPrice:f.price.value, extra:f.extra.value, spool:f.spool.value}; const g=buyGrams(t), tot=buyTotal(t);
-    sum.replaceChildren(h("span",null,"Toplam: ",h("b",{class:"mono"},TRY.format(tot))), h("span",null,"Miktar: ",h("b",{class:"mono"},NUM.format(g/1000)+" kg")), h("span",null,"kg fiyatı: ",h("b",{class:"mono"},g>0&&tot>0?TRY.format(tot/g*1000):"—"))); };
+    sum.replaceChildren(h("span",null,"Toplam: ",h("b",{class:"mono"},TRY.format(tot))), h("span",null,"Miktar: ",h("b",{class:"mono"},NUM.format(g/1000)+" kg")), h("span",null,num(f.extra.value)>0?"kg fiyatı (kargo dahil): ":"kg fiyatı: ",h("b",{class:"mono"},g>0&&tot>0?TRY.format(tot/g*1000):"—"))); };
   for (const k of ["qty","spool","price","extra"]) f[k].addEventListener("input",upd); upd();
   f.color.addEventListener("change",()=>{ const m = state.filaments.find(x=>keyOf(x.name)===keyOf(f.color.value) && /^#[0-9a-f]{6}$/i.test(str(x.hex))); if (m) f.hex.value = m.hex; });
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
@@ -2182,7 +2219,7 @@ function buyForm(b0){
       if (!isEdit && f.stock.checked){
         const m = state.filaments.find(x=>keyOf(x.name)===keyOf(body.color) && keyOf(x.brand)===keyOf(body.brand) && keyOf(x.material)===keyOf(body.material));
         const perKg = unitPrice>0 ? unitPrice/spool*1000 : 0;
-        if (m){ const {id,...rest}=m; await save("filaments", id, {...rest, grams:num(m.grams)+qty*spool, ...(unitPrice>0?{spoolPrice:unitPrice, spool, pricePerKg:perKg}:{})}); }
+        if (m){ const {id,...rest}=m; await save("filaments", id, {...rest, grams:rnd(num(m.grams)+qty*spool,3), ...(unitPrice>0?{spoolPrice:unitPrice, spool, pricePerKg:perKg}:{})}); }
         else await save("filaments", null, {name:body.color, brand:body.brand, material:body.material, hex:body.hex, spool, grams:qty*spool, spoolPrice:unitPrice, pricePerKg:perKg, createdAt:Date.now()});
       }
       closeSheet(); toast(isEdit?"Alım güncellendi":"Alım kaydedildi"+(f.stock.checked?" ve stoğa eklendi":"")); }},
@@ -2226,11 +2263,13 @@ function filamentForm(fl){
     material: sel("flMat", MATERIALS, d.material),
     brand: inp("flBrand", d.brand, {placeholder:"ör. Snapmaker, Elas, eSun"}),
     hex: h("input",{type:"color",id:"flHex",class:"i",style:"height:42px;padding:4px",value:/^#[0-9a-f]{6}$/i.test(str(d.hex))?d.hex:"#d22b2b"}),
-    spool: inp("flSpool", d.spool, {type:"number",min:"1",step:"1",inputmode:"numeric"}),
+    spool: inp("flSpool", d.spool, {type:"number",min:"1",step:"any",inputmode:"numeric"}),
     grams: inp("flGrams", d.grams==null?d.spool:d.grams, {type:"number",min:"0",step:"any",inputmode:"numeric"}),
     price: inp("flPrice", num(d.spoolPrice)>0 ? d.spoolPrice : (num(d.pricePerKg)>0 ? rnd(num(d.pricePerKg)*num(d.spool||1000)/1000,2) : ""), {type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 720"}),
     note: inp("flNote", d.note, {placeholder:"ör. Silk, mat, rulo kutuda"})
   };
+  let hexSet = !!fl; f.hex.addEventListener("input",()=>{ hexSet = true; });
+  f.name.addEventListener("input",()=>{ const c = safeColor(f.name.value); if (!hexSet && /^#[0-9a-f]{6}$/i.test(c)) f.hex.value = c; });
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       if (!f.name.value.trim()){ f.name.focus(); return; }
       const {id:_x,...prev} = fl||{};
@@ -2374,18 +2413,20 @@ function viewReport(){
   return h("div",null, head("Raporlar", desc, actions), P.el, state.repTab!=="satis" ? printCostCard(P) : null, body);
 }
 // "Basma bedeli": filament + electricity spent on production in the period, total and per product.
+// Filament and electricity cost per product in whole kuruş; totals are the sum of the rows shown.
+function printTotals(list){
+  const by = new Map();
+  for (const e of list){ const r = by.get(e.productId) || {name:e.name, qty:0, fil:0, el:0, hrs:0, grams:0};
+    r.qty += num(e.qty); r.fil += num(e.filamentCost); r.hrs += num(e.hours); r.grams += num(e.grams); by.set(e.productId, r); }
+  const t = {by, fil:0, el:0, units:0, hrs:0, grams:0};
+  for (const r of by.values()){ r.fil = rnd(r.fil,2); r.el = rnd(kwhOf(r.hrs)*kwhPrice(),2); t.fil += r.fil; t.el += r.el; t.units += r.qty; t.hrs += r.hrs; t.grams += r.grams; }
+  t.fil = rnd(t.fil,2); t.el = rnd(t.el,2); return t;
+}
 function printCostCard(P){
   const list = state.prints.filter(e=>inRange(e.date, P.pr));
   if (!list.length) return null;
   const TL2 = new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY",maximumFractionDigits:2});
-  const by = new Map(); let fil = 0, el = 0, units = 0, hrs = 0, grams = 0;
-  for (const e of list){
-    const ef = num(e.filamentCost), ee = kwhOf(e.hours)*kwhPrice();
-    fil += ef; el += ee; units += num(e.qty); hrs += num(e.hours); grams += num(e.grams);
-    const r = by.get(e.productId) || {name:e.name, qty:0, fil:0, el:0, hrs:0, grams:0};
-    r.qty += num(e.qty); r.fil += ef; r.el += ee; r.hrs += num(e.hours); r.grams += num(e.grams); by.set(e.productId, r);
-  }
-  fil = rnd(fil,2); el = rnd(el,2); for (const r of by.values()){ r.fil = rnd(r.fil,2); r.el = rnd(r.el,2); }   // shown parts add up
+  const {by, fil, el, units, hrs, grams} = printTotals(list);
   const rows = [...by.values()].sort((a,b)=>(b.fil+b.el)-(a.fil+a.el));
   return h("section",{class:"panel",style:"margin-bottom:16px"},
     h("div",{class:"sec-head"}, h("h3",null,"Basma bedeli"), h("span",{class:"muted small"},P.pr.label+" · filament + elektrik")),
@@ -2409,9 +2450,9 @@ function noPrints(){
 function repFilament(P){
   const list = state.prints.filter(e=>inRange(e.date, P.pr));
   const prev = state.prints.filter(e=>inRange(e.date, periodRange(P.kind, P.off-1)));
-  const byColor = new Map(); let totG = 0, cost = 0, units = 0, est = false;
+  const byColor = new Map(); let totG = 0, units = 0, est = false; const cost = printTotals(list).fil;
   for (const e of list){
-    units += num(e.qty); cost += num(e.filamentCost); if (e.est) est = true;
+    units += num(e.qty); if (e.est) est = true;
     for (const c of (e.colors||[])){
       const k = keyOf(c.color); let r = byColor.get(k);
       if (!r){ r = {name:normColor(c.color), grams:0, prods:new Map()}; byColor.set(k, r); }
@@ -2432,7 +2473,7 @@ function repFilament(P){
     h("div",{class:"kpis"},
       kpi("Kullanılan filament", fmtG(totG), h("span",null,deltaEl(totG,prevG)||"", deltaEl(totG,prevG)?" "+periodWord(P.kind)+" göre":units+" adet üretim")),
       kpi("Filament gideri", TRY.format(cost), "ürünlerin ₺/kg fiyatıyla"),
-      kpi("En çok kullanılan", top ? h("span",{style:"display:inline-flex;align-items:center;gap:8px"},h("span",{class:"sw",style:"width:18px;height:18px;background:"+colorOf(top.name)}),top.name) : "—", top ? fmtG(top.grams)+" · %"+PCT.format(top.grams/Math.max(1,totG)*100) : ""),
+      kpi("En çok kullanılan", top ? h("span",{style:"display:inline-flex;align-items:center;gap:8px"},h("span",{class:"sw",style:"width:18px;height:18px;background:"+colorOf(top.name)}),top.name) : "—", top ? fmtG(top.grams)+" · %"+PCT.format(top.grams/(totG||1)*100) : ""),
       kpi("Üretilen", units+" adet", list.length+" üretim kaydı")),
     est && h("div",{class:"note-soft"},"Bazı ürünlerde renk gramı girilmemiş; o ürünlerin toplam gramı renklere eşit bölündü (tahmini). Daha doğru rapor için ürünü düzenleyip “Renklere göre filament” bölümünü doldurun."),
     h("section",{class:"panel",style:"margin-bottom:16px"},
@@ -2445,7 +2486,7 @@ function repFilament(P){
         h("tbody",null, colors.map(c=>{ const st = stockOf(c.name);
           return h("tr",null,
             h("td",null, h("div",{style:"display:flex;align-items:center;gap:8px"}, h("span",{class:"sw",style:"background:"+colorOf(c.name)}), h("b",null,c.name)),
-              h("div",{class:"share"}, h("i",{style:"width:"+(c.grams/Math.max(1,totG)*100).toFixed(1)+"%;background:"+colorOf(c.name)}))),
+              h("div",{class:"share"}, h("i",{style:"width:"+(c.grams/(totG||1)*100).toFixed(1)+"%;background:"+colorOf(c.name)}))),
             h("td",{class:"num mono"}, fmtG(c.grams)),
             h("td",{class:"prods"}, [...c.prods.values()].sort((a,b)=>b.grams-a.grams).map(x=>x.name+" ("+x.qty+" adet · "+fmtG(x.grams)+")").join(", ")),
             h("td",{class:"num mono",style:st>0 && st<num(state.settings.filamentLow||200) ? "color:var(--warn)" : null}, st>0 ? fmtG(st) : "—")); }))))),
@@ -2455,7 +2496,7 @@ function repPower(P){
   const list = state.prints.filter(e=>inRange(e.date, P.pr));
   const prev = state.prints.filter(e=>inRange(e.date, periodRange(P.kind, P.off-1)));
   const totH = list.reduce((a,e)=>a+num(e.hours),0), prevH = prev.reduce((a,e)=>a+num(e.hours),0);
-  const kwh = kwhOf(totH), money = kwh*kwhPrice();
+  const kwh = kwhOf(totH), money = printTotals(list).el;
   const settingsLine = h("div",{class:"note-soft",style:"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"},
     h("span",null,"Hesap: yazıcı ",h("b",null,NUM.format(printerWatt())+" W")," · elektrik ",h("b",null,TRY_U.format(kwhPrice())+" / kWh")),
     h("button",{class:"btn small",type:"button",onclick:settingsForm},"Değiştir"));
@@ -2472,7 +2513,7 @@ function repPower(P){
     settingsLine,
     h("div",{class:"kpis"},
       kpi("Makine çalışma süresi", fmtHours(totH), h("span",null,deltaEl(totH,prevH)||"", deltaEl(totH,prevH)?" "+periodWord(P.kind)+" göre":"günde ort. "+fmtHours(totH/days))),
-      kpi("Elektrik tüketimi", NUM.format(kwh)+" kWh", "günde ort. "+NUM.format(kwh/days)+" kWh"),
+      kpi("Elektrik tüketimi", NUM3.format(kwh)+" kWh", "günde ort. "+NUM3.format(kwh/days)+" kWh"),
       kpi("Elektrik gideri", TRY2.format(money), "adet başına "+TRY2.format(money/Math.max(1,list.reduce((a,e)=>a+num(e.qty),0)))),
       kpi("Doluluk", "%"+PCT.format(Math.min(100,totH/(days*24)*100)), "zamanın ne kadarında baskı yapıldı")),
     h("section",{class:"panel",style:"margin-bottom:16px"},
@@ -2495,7 +2536,7 @@ function printLog(P){
       h("thead",null,h("tr",null,h("th",null,"Tarih"),h("th",null,"Ürün"),h("th",{class:"num"},"Adet"),h("th",{class:"num"},"Filament"),h("th",{class:"num"},"Süre"),h("th",null,""))),
       h("tbody",null, list.map(e=>h("tr",null, h("td",null,fmtDate(e.date)), h("td",null,e.name, e.kind==="elle" && h("span",{class:"pill",style:"margin-left:6px"},"elle")),
         h("td",{class:"num mono"},num(e.qty)), h("td",{class:"num mono"},fmtG(num(e.grams))), h("td",{class:"num mono"},fmtHours(e.hours)),
-        h("td",{class:"num"}, !state.readOnly && h("button",{class:"btn small ghost",type:"button","aria-label":"Üretim kaydını sil",onclick:()=>confirmDelete("Bu üretim kaydı silinsin mi? Ürün stoğu değişmez.",()=>remove("prints",e.id))},"Sil"))))))));
+        h("td",{class:"num"}, !state.readOnly && h("button",{class:"btn small ghost",type:"button","aria-label":"Üretim kaydını sil",onclick:()=>confirmDelete("Bu üretim kaydı silinsin mi? Ürün stoğu değişmez."+(e.used?" Bu kayıtla düşülen filament makaraya geri eklenir.":""),async()=>{ if (!(await remove("prints",e.id))) return false; await moveFilament(e.used, 1); return true; })},"Sil"))))))));
 }
 function printForm(){
   const prods = activeProducts();
@@ -2515,11 +2556,12 @@ function printForm(){
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       const p = productById(f.prod.value), q = Math.max(0,Math.round(num(f.qty.value)));
       if (!p || !q){ f.qty.focus(); return; }
-      if (!(await save("prints", null, printEntry(p, q, f.date.value||today(), "elle")))) return;
+      // New production (added to stock) also uses up filament; past production is only logged.
+      if (!(f.stock.checked ? await logPrint(p, q, "elle", f.date.value||today()) : await save("prints", null, printEntry(p, q, f.date.value||today(), "elle")))) return;
       if (f.stock.checked){ const {id,...rest} = p; await save("products", id, {...rest, stock:num(p.stock)+q, produced:producedOf(p)+q}); }
       closeSheet(); toast("Üretim kaydedildi"); }},
     field("Ürün",f.prod,true), field("Adet",f.qty), field("Tarih",f.date), info,
-    h("label",{class:"check full",for:"prStock"}, f.stock, "Bu adetleri stoğa da ekle"),
+    h("label",{class:"check full",for:"prStock"}, f.stock, "Bu adetleri stoğa da ekle (filament de makaradan düşer)"),
     h("p",{class:"muted small full",style:"margin:0"},"Geçmişte bastığınız ve zaten stokta olan ürünler için kutuyu boş bırakın; sadece filament ve elektrik raporuna eklenir."),
     h("button",{type:"submit",hidden:true}));
   openSheet("Üretim ekle", form, h("div",{class:"sheet-foot"}, h("button",{class:"btn",type:"button",onclick:closeSheet},"Vazgeç"), h("button",{class:"btn primary",type:"button",onclick:()=>form.requestSubmit()},"Kaydet")));
@@ -2533,7 +2575,7 @@ function repSales(P){
   const pRev = sum(ps,saleGross), pNet = sum(ps,saleNet);
   const basket = ms.length ? rev/ms.length : 0;
   const pr = state.prints.filter(e=>inRange(e.date, P.pr));
-  const prodCost = pr.reduce((a,e)=>a+num(e.filamentCost),0) + kwhOf(pr.reduce((a,e)=>a+num(e.hours),0))*kwhPrice();
+  const pt = printTotals(pr), prodCost = pt.fil+pt.el;
   const buys = state.filamentBuys.filter(b=>inRange(b.date, P.pr)), buyTot = buys.reduce((a,b)=>a+buyTotal(b),0);
   const cols = repBuckets(P.kind, P.pr).map(b=>{ const a = ms.filter(s=>inRange(s.date,b)); const r = sum(a,saleGross), n = Math.max(0,sum(a,saleNet));
     return {...b, parts:[{v:n, color:"var(--accent)", name:"Net kâr"}, {v:Math.max(0,r-n), color:"color-mix(in srgb,var(--accent) 28%,var(--surface-2))", name:"Maliyet ve kesinti"}]}; });
@@ -2604,6 +2646,7 @@ async function restoreTrash(t){
   if (!id || (state[t.col]||[]).some(x=>x.id===id)) id = String(t.docId||"kayit")+"-geri-"+Date.now().toString(36);
   if (!(await save(t.col, id, t.data))) return;
   if (t.col==="sales" && t.meta && num(t.meta.restock)>0) await adjustStock(t.meta.productId, -num(t.meta.restock));
+  if (t.col==="prints") await moveFilament(t.data.used, -1);
   await hardRemove("trash", t.id);
   toast("Geri getirildi: "+trashTitle(t));
 }
@@ -2938,13 +2981,13 @@ function productForm(p, preset){
       h("option",{value:"__new"},"+ Yeni makara ekle"),
       h("option",{value:"__other"},"Stokta olmayan renk (yazarak)"));
     pick.value = sid || (str(color).trim() ? "__other" : "");
-    const g = h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
+    const g = h("input",{class:"i",id:"cgG"+Math.random().toString(36).slice(2,8),type:"number",min:"0",step:"any",inputmode:"decimal",value:grams==null||grams===""?"":String(grams),placeholder:"gram","aria-label":"Gram"});
     const dot = h("span",{class:"sw",style:"background:"+colorOf(color)});
     const info = h("div",{class:"cg-info muted small"});
     // Inline "new spool" box: saves a spool to filament stock and selects it.
     const ns = {name:h("input",{class:"i",placeholder:"Renk (ör. Siyah)"}), brand:h("input",{class:"i",placeholder:"Marka (ör. Sunlu)"}),
-      spool:h("input",{class:"i",type:"number",min:"1",inputmode:"numeric",value:"1000"}), price:h("input",{class:"i",id:"nsPrice"+cgRows.length,type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 670"}),
-      left:h("input",{class:"i",type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa makara kadar"})};
+      spool:h("input",{class:"i",id:"cgGs"+cgRows.length,type:"number",min:"1",step:"any",inputmode:"numeric",value:"1000"}), price:h("input",{class:"i",id:"nsPrice"+cgRows.length,type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"ör. 670"}),
+      left:h("input",{class:"i",id:"cgGl"+cgRows.length,type:"number",min:"0",step:"any",inputmode:"decimal",placeholder:"boşsa makara kadar"})};
     const lbl = (t,el) => h("label",{class:"f"},h("span",null,t),el);
     const newBox = h("div",{class:"cg-new",hidden:true},
       h("b",null,"Yeni makara · filament stoğuna eklenir"),
@@ -3103,10 +3146,11 @@ function productForm(p, preset){
     const u=pieceOf(vm), byColor = u.colors.length>0, kg = kgPriceOf({filamentKg:d.filamentKg, color:u.color, colorGrams:u.colors});
     const TL2 = v => TRY_2.format(rnd(v,2));
     const per0n = perNow(), per = vm==="plate" ? per0n : 0, plate = per>0 ? per : 1, H = u.hours*plate;
-    const fils = byColor ? u.colors.map(c=>{ const ck = entryKg(c), kk = ck||defaultKgPrice(); return {t:"Filament · "+c.color, g:c.grams*plate, kk, miss:!ck, v:rnd(c.grams*plate/1000*kk,2)}; })
-      : [{t:"Filament", g:u.grams*plate, kk:kg, v:rnd(u.grams*plate/1000*kg,2)}];
-    const el = rnd(kwhOf(H)*kwhPrice(),2), wear = rnd(H*num(state.settings.hourCost),2), ex = rnd(num(f.extra.value),2);
-    const plateTot = fils.reduce((a,x)=>a+x.v,0)+el+wear, unitTot = rnd(unitCost(u),2);
+    const fils = byColor ? u.colors.map(c=>{ const ck = entryKg(c), kk = ck||defaultKgPrice(); return {t:"Filament · "+c.color, g:c.grams*plate, kk, miss:!ck, v:c.grams*plate/1000*kk}; })
+      : [{t:"Filament", g:u.grams*plate, kk:kg, v:u.grams*plate/1000*kg}];
+    const raw = [...fils.map(x=>x.v), kwhOf(H)*kwhPrice(), H*num(state.settings.hourCost)], ex = rnd(num(f.extra.value),2);
+    const plateTot = rnd(raw.reduce((a,x)=>a+x,0),2), fit = fitSum(raw, plateTot), wear = fit.pop(), el = fit.pop(); fils.forEach((x,i)=>{ x.v = fit[i]; });
+    const unitTot = rnd(unitCost(u),2);
     const line = (a,b,c) => h("div",{class:"pc-line"}, h("span",null,a), h("span",{class:"muted small"},b), h("b",{class:"mono"},c));
     const odd = vm==="unit" && mode==="unit" && src==="unit" && per0n>1 && (u.hours*per0n>48 || u.grams*per0n>1000);
     calc.replaceChildren(h("div",{class:"pc"},
@@ -3292,7 +3336,7 @@ function saleForm(s){
       const qty = Math.max(1,Math.round(num(f.qty.value)));
       const prod = productById(f.product.value);
       const body = {productId:f.product.value, productName:prod?prod.name:"", qty, unitPrice:num(f.price.value), platform:f.platform.value,
-        date:f.date.value||today(), customer:f.customer.value.trim(), status:f.status.value, cargo:f.cargo.value, tracking:f.tracking.value.trim(),
+        ...(prod ? {unitCost:costOf(prod)} : s && s.unitCost!=null ? {unitCost:s.unitCost} : {}), date:f.date.value||today(), customer:f.customer.value.trim(), status:f.status.value, cargo:f.cargo.value, tracking:f.tracking.value.trim(),
         statusAt:(isEdit && orderStatus(s)===f.status.value && s.statusAt) ? s.statusAt : Date.now(), createdAt:d.createdAt||Date.now()};
       // Keep product stock in step with this order: new order, qty/product change, cancel (optional restock), reactivation.
       const tracked = isEdit ? (s.stockTracked!=null ? !!s.stockTracked : prevTaken>0) : f.dec.checked;
@@ -3358,7 +3402,7 @@ function settingsForm(){
   });
   const form = h("form",{class:"form-grid",onsubmit:async e=>{ e.preventDefault();
       const fees = {}; for (const c of FEE_CHANNELS){ const x=fe[c.id]; fees[c.id]={pct:num(x.pct.value),fixed:num(x.fixed.value),flatBelow:num(x.flatBelow.value),flatFee:num(x.flatFee.value),vat:x.vat.checked}; }
-      if (await saveSettings({shopName:f.shop.value.trim()||"Katman Stüdyo", filamentKg:num(f.kg.value), filamentPriceMode:f.avg.checked?"avg":"fixed", hourCost:num(f.hr.value), targetStock:Math.max(0,Math.round(num(f.target.value))), deadline:f.deadline.value, filamentLow:Math.max(0,Math.round(num(f.low.value))), autoBackup:f.auto.checked, printerWatt:num(f.watt.value)||180, kwhPrice:num(f.kwh.value), autoFilament:f.autoFil.checked, fees})){ closeSheet(); toast("Ayarlar kaydedildi"); } }},
+      if (await saveSettings({shopName:f.shop.value.trim()||"Katman Stüdyo", filamentKg:num(f.kg.value), filamentPriceMode:f.avg.checked?"avg":"fixed", hourCost:num(f.hr.value), targetStock:Math.max(0,Math.round(num(f.target.value))), deadline:f.deadline.value, filamentLow:Math.max(0,Math.round(num(f.low.value))), autoBackup:f.auto.checked, printerWatt:num(f.watt.value)||130, kwhPrice:num(f.kwh.value), autoFilament:f.autoFil.checked, fees})){ closeSheet(); toast("Ayarlar kaydedildi"); } }},
     field("Mağaza adı",f.shop,true),
     field("Varsayılan filament fiyatı (₺ / kg)",f.kg), field("Makine yıpranma payı (₺ / saat) · elektrik hariç, istemezseniz 0",f.hr),
     h("label",{class:"check full",for:"stAvg"}, f.avg, avgSpoolKg()>0 ? "Bunun yerine stoktaki makaraların ortalamasını kullan (şu an "+TRY.format(avgSpoolKg())+" / kg)" : "Stoktaki makaraların ortalamasını kullan (önce Filament stoğuna makara fiyatı girin)"),
